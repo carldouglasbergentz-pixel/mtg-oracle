@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A player's energy, experience, rad and tickets are shown,** on a line under the mana pool (`energy 3 · experience 1`); the snapshot kept only poison. The network protocol is 3: both sides need this version. `PlayerCountersTest`.
 
 ### Changed
-- **The stack box is up all game, and stays where you put it.** It said `stack · empty` between spells instead of popping up with the first, and it no longer steps across the midline or folds by itself over cards the prompt wants clicked: what it covers is clicked through it, outside its items. It grows down from its top. Graveyard, exile and command panels open clear of it and of each other. `StackBoxTest`.
+- **The stack box is up all game, and stays where you put it.** Between spells it stands empty, where it popped up with the first spell, and it no longer steps across the midline or folds by itself over cards the prompt wants clicked: what it covers is clicked through it, outside its items. It grows down from its top. Graveyard, exile and command panels open clear of it and of each other. `StackBoxTest`.
 - **The "shown to you" panel is dragged by its top edge, as the stack box is,** and every later reveal opens where it was left (`settings.properties`: `reveal.col`, `reveal.row`). `RevealPanelTest`.
 - **Creatures take larger frames than the back row where the halves have the rows.** One size for the whole table let a wide row of lands and planeswalkers take a lone creature down with it, in a half that was mostly empty. The back row keeps the table's size, the same on both sides; the creatures take the largest frames (up to LARGE) both halves still fit, as many rows as before. `planTable`, `CreatureTierTest`.
 
