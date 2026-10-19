@@ -353,8 +353,7 @@ private fun BandView(band: Int, plan: HalfPlan, lanes: Lanes, looks: Looks, cols
     var hovered by remember { mutableStateOf<Int?>(null) }
     var pointed by remember { mutableStateOf<Int?>(null) } // the overlapped card whose strip the mouse is on
     Box(modifier.cells(cols, bandRows(looks.tier, looks.attach)).region("$side-band-$band")) {
-        Box(Modifier.fillMaxSize().then(if (band in plan.scrolls) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
-            Box(Modifier.cells(contentCols, bandRows(looks.tier, looks.attach))) {
+        ScrollLane("$side-band-$band", band in plan.scrolls, places, contentCols, cols, bandRows(looks.tier, looks.attach), Modifier.fillMaxSize()) {
                 segments.forEach { seg ->
                     val label = zoneLabel(seg.zone, lanes.zone(seg.zone).map { it.card })
                     // A label longer than its cards takes the free cells after them, up to the next zone: cut, it read
@@ -379,11 +378,6 @@ private fun BandView(band: Int, plan: HalfPlan, lanes: Lanes, looks: Looks, cols
                             .clickTarget(ClickTarget.Card(slot.card.id), looks.onClick, onHover, mark = false, onHoverChange = { on -> pointed = pointedAfter(pointed, slot.card.id, on) }),
                     )
                 }
-            }
-        }
-        // Out of view to the right: say how many, for the whole band.
-        segments.sumOf { it.hiddenRight }.takeIf { it > 0 }?.let { hidden ->
-            GridText(" +$hidden ▸", Modifier.align(Alignment.TopEnd), color = Palette.accent, background = Palette.background, bold = true)
         }
     }
 }

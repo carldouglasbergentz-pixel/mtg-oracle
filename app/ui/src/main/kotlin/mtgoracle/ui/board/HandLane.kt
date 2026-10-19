@@ -1,13 +1,11 @@
 package mtgoracle.ui.board
 
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -16,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -26,18 +23,16 @@ import mtgoracle.core.model.PlayerState
 import mtgoracle.ui.kit.CardFrame
 import mtgoracle.ui.kit.ClickTarget
 import mtgoracle.ui.kit.FrameSize
-import mtgoracle.ui.kit.GridText
 import mtgoracle.ui.kit.cellHeight
 import mtgoracle.ui.kit.cells
 import mtgoracle.ui.kit.clickTarget
 import mtgoracle.ui.kit.face
 import mtgoracle.ui.theme.LocalCells
-import mtgoracle.ui.theme.Palette
 
 /**
  * A hand as one lane: your own (or, watching with hands shown, the far
  * player's). Too many cards overlap as a band of the table does; past that it
- * scrolls. A card dragged sideways moves within the hand ([arrangeHand]): the
+ * scrolls ([ScrollLane]: the wheel, or `◂ +N` / `+N ▸`). A card dragged sideways moves within the hand ([arrangeHand]): the
  * order is this screen's alone, and a click still plays the card.
  */
 @Composable
@@ -57,8 +52,7 @@ fun HandLane(player: PlayerState, looks: Looks) {
         var dragging by remember { mutableStateOf<Int?>(null) }
         val dragPx = remember { mutableFloatStateOf(0f) }
         val contentCols = maxOf(cols, plan.slots.maxOfOrNull { it.x + width } ?: 0)
-        Box(Modifier.fillMaxSize().then(if (0 in plan.scrolls) Modifier.horizontalScroll(rememberScrollState()) else Modifier)) {
-            Box(Modifier.cells(contentCols, FrameSize.rows(looks.tier))) {
+        ScrollLane("hand-${player.id}", 0 in plan.scrolls, plan.slots, contentCols, cols, FrameSize.rows(looks.tier), Modifier.fillMaxSize()) {
                 plan.slots.forEachIndexed { order, place ->
                     val card = hand[place.index]
                     key(card.id) {
@@ -89,9 +83,7 @@ fun HandLane(player: PlayerState, looks: Looks) {
                             .clickTarget(ClickTarget.Card(card.id), looks.onClick, onHover, mark = false, onHoverChange = { on -> pointed = pointedAfter(pointed, card.id, on) }))
                     }
                 }
-            }
         }
-        plan.segments.firstOrNull { it.hiddenRight > 0 }?.let { GridText(" +${it.hiddenRight} ▸", Modifier.align(Alignment.TopEnd), color = Palette.accent, background = Palette.background, bold = true) }
     }
 }
 

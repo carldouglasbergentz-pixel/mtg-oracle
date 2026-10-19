@@ -149,6 +149,16 @@ class OffscreenDriver(
         return false
     }
 
+    /** [notches] of the mouse wheel over [target]'s centre, as a hand turns it (down is positive). */
+    fun wheel(target: ClickTarget, notches: Float): Boolean {
+        frame()
+        val rect = registry[target] ?: return false
+        scene.sendPointerEvent(PointerEventType.Move, rect.center)
+        scene.sendPointerEvent(PointerEventType.Scroll, rect.center, scrollDelta = Offset(0f, notches))
+        settle()
+        return true
+    }
+
     /** A click at [at] in the window, whatever is drawn there: for what lies under something else. */
     fun clickAt(at: Offset) {
         frame()
