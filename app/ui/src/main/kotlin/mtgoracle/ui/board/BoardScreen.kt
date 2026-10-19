@@ -497,7 +497,8 @@ private fun StackLayer(
     val rows = stackBoxRows(b.stack, mode, maxRows = maxOf(5, cells.rows(table.height)))
     val midRow = cells.rows(midline.top)
     // By default at the table's right end: lanes fill from the left, so that is where cards are fewest,
-    // and the midline's trail, which reads from the left, stays in view. Its top is fixed, so it grows downwards.
+    // and the midline's trail, which reads from the left, stays in view. Its corner is fixed, so it grows down and to the
+    // right, and it is kept in the window at its full width: filling, it never moves.
     val col = clampCells(arrangement.stackCol ?: (leftCols - STACK_BOX_COLS - 1), STACK_BOX_COLS, totalCols)
     val row = clampCells(arrangement.stackRow ?: (midRow + MIDLINE_ROWS / 2 - EMPTY_STACK_ROWS / 2), rows, totalRows)
     if (arrangement.stackCollapsed) {

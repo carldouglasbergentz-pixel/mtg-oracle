@@ -11,7 +11,7 @@ import mtgoracle.core.model.InputKind
 import mtgoracle.core.model.InputPrompt
 import mtgoracle.core.model.SeatAction
 import mtgoracle.ui.board.BoardLayout
-import mtgoracle.ui.board.STACK_BOX_COLS
+import mtgoracle.ui.board.EMPTY_STACK_COLS
 import mtgoracle.ui.board.BoardScreen
 import mtgoracle.ui.board.clampCells
 import mtgoracle.ui.kit.ArtImages
@@ -61,6 +61,7 @@ class StackBoxTest {
             d.settle(5)
             val full = assertNotNull(d.registry[box])
             assertEquals(empty.topLeft, full.topLeft, "it grows from where it stood")
+            assertTrue(empty.width < full.width / 2, "empty, it is narrow: $empty, full $full")
             assertEquals(before, d.regions(), "the board did not move")
             d.savePng(File(pngDir, "stack-box.png"))
             d.key(Key.S)
@@ -100,7 +101,7 @@ class StackBoxTest {
         val (target, layout) = board(seat).use { d ->
             d.settle(5)
             val handle = d.registry[ClickTarget.Control("region:stack-box-handle")]!!
-            val cellW = handle.width / STACK_BOX_COLS
+            val cellW = handle.width / EMPTY_STACK_COLS // the stack is empty: the narrow box
             val goblin = d.registry[ClickTarget.Card(63)]!!
             63 to BoardLayout(stackCol = ((goblin.center.x - 4 * cellW) / cellW).toInt(), stackRow = (goblin.top / handle.height).toInt() + 2)
         }

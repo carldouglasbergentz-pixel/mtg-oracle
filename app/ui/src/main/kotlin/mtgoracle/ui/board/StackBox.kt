@@ -61,6 +61,12 @@ fun stackItemRows(item: StackEntry, mode: CardMode): Int =
 /** Rows the box takes with nothing on the stack: its border and the line that says so. */
 const val EMPTY_STACK_ROWS = 3
 
+/**
+ * Columns the box takes with nothing on the stack: `stack` and `drag` on its top edge, a rule between. Up all game, the full width
+ * stood empty over the table between spells (the user, 2026-10-19). It grows right from the same corner.
+ */
+const val EMPTY_STACK_COLS = 20
+
 /** Rows the expanded box takes for [items], at most [maxRows]: each item's rows, a line between, the border. */
 fun stackBoxRows(items: List<StackEntry>, mode: CardMode, maxRows: Int): Int =
     minOf(maxRows, 2 + items.sumOf { stackItemRows(it, mode) } + maxOf(0, items.size - 1)).coerceAtLeast(EMPTY_STACK_ROWS)
@@ -95,19 +101,20 @@ fun StackBox(
 ) {
     val cells = LocalCells.current
     val density = LocalDensity.current
-    val inner = STACK_BOX_COLS - 2
+    val boxCols = if (board.stack.isEmpty()) EMPTY_STACK_COLS else STACK_BOX_COLS
+    val inner = boxCols - 2
     val frameCols = FrameSize.cols(mode)
     val textCols = textCols(mode)
     Box(
-        modifier.cells(STACK_BOX_COLS, rows).chromeShape().background(Palette.background)
-            .boxBorder(if (board.stack.isEmpty()) "stack" else "stack · ${board.stack.size} · top first", right = "drag · S folds",
+        modifier.cells(boxCols, rows).chromeShape().background(Palette.background)
+            .boxBorder(if (board.stack.isEmpty()) "stack" else "stack · ${board.stack.size} · top first", right = if (board.stack.isEmpty()) "drag" else "drag · S folds",
                 border = Border.DOUBLE, color = if (board.stack.isEmpty()) Palette.dim else Palette.accent)
             .region("stack-box"),
     ) {
         // The top edge is the handle. The gesture outlives the recompositions it causes, so it reads the latest callbacks.
         val drag by rememberUpdatedState(onDrag)
         val dragEnd by rememberUpdatedState(onDragEnd)
-        Box(Modifier.cells(STACK_BOX_COLS, 1).region("stack-box-handle").pointerInput(Unit) {
+        Box(Modifier.cells(boxCols, 1).region("stack-box-handle").pointerInput(Unit) {
             detectDragGestures(onDragEnd = { dragEnd() }, onDragCancel = { dragEnd() }) { change, amount -> change.consume(); drag(amount) }
         })
         Box(Modifier.padding(with(density) { cells.width.toDp() }, with(density) { cells.height.toDp() }).cells(inner, rows - 2)) {
