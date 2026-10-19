@@ -154,8 +154,9 @@ internal class Snapshots(private val cardViews: MutableMap<Int, CardView>, priva
             // A back says face-down only when the card is (face-down is public; what it is, is not).
             graveyard = cards(p, ZoneType.Graveyard).map { if (sees(it)) card(it) else CardState.back(stand(), it.isFaceDown) },
             exile = cards(p, ZoneType.Exile).map { if (sees(it)) card(it) else CardState.back(stand(), it.isFaceDown) },
-            command = cards(p, ZoneType.Command).filterNot { it.isEmblem }.map { if (sees(it)) commandCard(p, it) else CardState.back(stand(), it.isFaceDown) },
-            emblems = cards(p, ZoneType.Command).filter { it.isEmblem }.map { if (sees(it)) card(it) else CardState.back(stand(), it.isFaceDown) },
+            // Commanders alone in the command list: The Monarch and the like are effects, as emblems are.
+            command = cards(p, ZoneType.Command).filter { it.isCommander }.map { if (sees(it)) commandCard(p, it) else CardState.back(stand(), it.isFaceDown) },
+            effects = cards(p, ZoneType.Command).filterNot { it.isCommander }.map { if (sees(it)) card(it) else CardState.back(stand(), it.isFaceDown) },
             manaPool = manaPool(p),
             poison = p.counters?.entrySet()?.firstOrNull { it.element.name.equals("poison", ignoreCase = true) }?.count ?: 0,
             // Energy and the rest were dropped here, so the board had no {E} to show (the user, 2026-10-19).

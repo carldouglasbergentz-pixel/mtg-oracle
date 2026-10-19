@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - **The command zone has a line and a panel of its own.** A commander was listed with exile and opened in the exile panel; now `command N ▸` opens a panel of its own, and exile counts exile only. The line stays once the zone has held a card, so casting the commander moves nothing. `ZonePanelTest`.
+- **The Monarch, The Initiative, The Ring and dungeons sit with the emblems,** in the row at the half's midline edge, now called `effects` when it holds more than emblems; the command line and panel hold commanders only. Forge keeps those effects in the command zone as cards, and The Monarch read as a commander. `PlayerState.emblems` is `effects` (network protocol 3, unreleased). `EmblemsTest`, `EmblemGameTest`.
 - **A player's energy, experience, rad and tickets are shown,** on a line under the mana pool (`energy 3 · experience 1`); the snapshot kept only poison. The network protocol is 3: both sides need this version. `PlayerCountersTest`.
 
 ### Changed

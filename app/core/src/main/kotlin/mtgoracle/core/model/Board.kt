@@ -86,13 +86,16 @@ data class PlayerState(
     val poison: Int = 0,
     /** The player's other counters by Forge's name in lower case (`energy`, `experience`, `rad`, `ticket`), none at 0; poison is [poison]. */
     val counters: Map<String, Int> = emptyMap(),
-    /** The command zone but its emblems: commanders, and Forge's other effects kept there. */
+    /** The command zone's commanders: nothing else Forge keeps there, which is [effects]. */
     val command: List<CardState> = emptyList(),
-    /** Emblems: permanent effects nothing can touch, given a place of their own on the board. */
-    val emblems: List<CardState> = emptyList(),
+    /**
+     * The rest of the command zone: emblems, and the effects Forge keeps there as cards (The Monarch, The
+     * Initiative, The Ring, a dungeon), which read as commanders in the command list (the user, 2026-10-19).
+     */
+    val effects: List<CardState> = emptyList(),
 ) {
-    /** Every card of this player's the board carries, zone by zone, emblems included. */
-    val cards: List<CardState> get() = hand + battlefield + graveyard + exile + command + emblems
+    /** Every card of this player's the board carries, zone by zone, effects included. */
+    val cards: List<CardState> get() = hand + battlefield + graveyard + exile + command + effects
 }
 
 enum class StackKind(val verb: String) { SPELL("cast"), ACTIVATED("activated"), TRIGGERED("triggered") }

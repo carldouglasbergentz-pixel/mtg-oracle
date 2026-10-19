@@ -314,7 +314,7 @@ fun BoardScreen(
                                 fun wants(p: mtgoracle.core.model.PlayerState, t: FrameTier, handLane: Boolean): Int {
                                     val zones = zonesAt(p, t)
                                     if (layoutScore(zones, fieldCols) > best.getValue(p.id)) return Int.MAX_VALUE / 2
-                                    return bandsNeeded(zones, fieldCols) * bandRows(t, attach(p)) + emblemRows(p) + if (handLane) FrameSize.rows(t) else 0
+                                    return bandsNeeded(zones, fieldCols) * bandRows(t, attach(p)) + effectRows(p) + if (handLane) FrameSize.rows(t) else 0
                                 }
                                 // The rows with the creatures at [c] and the rest at [t]: as many creature bands as at [t], each a row of its own.
                                 fun wantsCreatures(p: mtgoracle.core.model.PlayerState, c: FrameTier, t: FrameTier, handLane: Boolean): Int {
@@ -324,7 +324,7 @@ fun BoardScreen(
                                     if (creatureBands > bandsNeeded(zonesAt(p, t).filter { it.kind !in BACK_ROW }, fieldCols)) return Int.MAX_VALUE / 2
                                     val back = zonesAt(p, t).filter { it.kind in BACK_ROW }
                                     val backBands = if (back.all { it.widths.isEmpty() }) 0 else bandsNeeded(back, fieldCols)
-                                    return creatureBands * bandRows(c, attach(p)) + backBands * bandRows(t, attach(p)) + emblemRows(p) + if (handLane) FrameSize.rows(t) else 0
+                                    return creatureBands * bandRows(c, attach(p)) + backBands * bandRows(t, attach(p)) + effectRows(p) + if (handLane) FrameSize.rows(t) else 0
                                 }
                                 // The hand at most the normal frames: the rows a larger hand took go to the table.
                                 planTable(rows - MIDLINE_ROWS, tiers, handRows = { if (it.ordinal < HAND_LARGEST.ordinal) Int.MAX_VALUE / 8 else FrameSize.rows(it) + 2 },

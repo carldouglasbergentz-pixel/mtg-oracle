@@ -3,6 +3,7 @@ package mtgoracle.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import mtgoracle.core.model.BoardState
 import mtgoracle.ui.board.BoardScreen
+import mtgoracle.ui.board.effectNames
 import mtgoracle.ui.board.emblemLabel
 import mtgoracle.ui.kit.ArtImages
 import mtgoracle.ui.kit.CardMode
@@ -24,7 +25,7 @@ class EmblemsTest {
     private fun board(): BoardState = quietBoard().let { b ->
         val elspeth = card(80, "Emblem — Elspeth, Knight-Errant", type = "Emblem").copy(text = "Artifacts, creatures, enchantments, and lands you control are indestructible.")
         val liliana = card(81, "Emblem — Liliana of the Dark Realms", type = "Emblem").copy(text = "Swamps you control have \"{T}: Add {B}{B}{B}{B}.\"")
-        b.copy(players = b.players.map { p -> if (p.isSeat) p.copy(emblems = listOf(elspeth)) else p.copy(emblems = listOf(liliana)) })
+        b.copy(players = b.players.map { p -> if (p.isSeat) p.copy(effects = listOf(elspeth)) else p.copy(effects = listOf(liliana)) })
     }
 
     @Test
@@ -32,6 +33,26 @@ class EmblemsTest {
         assertEquals("Elspeth, Knight-Errant", emblemLabel("Emblem — Elspeth, Knight-Errant"))
         assertEquals("Elspeth, Knight-Errant", emblemLabel("Emblem - Elspeth, Knight-Errant"))
         assertEquals("The Ring", emblemLabel("The Ring"))
+    }
+
+    @Test
+    fun `the row says emblems while it holds only emblems, and effects with The Monarch among them`() {
+        assertEquals("emblem" to listOf("Elspeth, Knight-Errant"), effectNames(listOf("Emblem — Elspeth, Knight-Errant")))
+        assertEquals("effects" to listOf("The Monarch", "Emblem — Elspeth, Knight-Errant"), effectNames(listOf("The Monarch", "Emblem — Elspeth, Knight-Errant")))
+        assertEquals("effect" to listOf("The Initiative"), effectNames(listOf("The Initiative")))
+    }
+
+    @Test
+    fun `The Monarch sits in the effects row, not in the command list`() {
+        val monarch = card(82, "The Monarch", type = "Effect").copy(text = "At the beginning of your end step, draw a card.")
+        val board = quietBoard().let { b -> b.copy(players = b.players.map { p -> if (p.isSeat) p.copy(effects = listOf(monarch)) else p }) }
+        OffscreenDriver(1800, 1200) { CompositionLocalProvider(LocalArt provides art) { BoardScreen(FakeSeat(board, null), "MTG Oracle", CardMode.ART) } }.use { d ->
+            d.settle(5)
+            val row = d.registry[ClickTarget.Control("region:near-effects")]!!
+            assertTrue(row.contains(d.registry[ClickTarget.Card(82)]!!.center), "The Monarch is in my effects row")
+            val text = d.text.all()
+            assertTrue("effect " in text && "command" !in text, "named an effect, and no command line for it:\n$text")
+        }
     }
 
     @Test
