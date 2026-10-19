@@ -18,7 +18,6 @@ import mtgoracle.core.model.DistributePrompt
 import mtgoracle.core.model.NumberPrompt
 import mtgoracle.core.model.OrderPrompt
 import mtgoracle.core.model.Prompt
-import mtgoracle.ui.kit.BUTTON_ROWS
 import mtgoracle.ui.kit.Border
 import mtgoracle.ui.kit.CardFace
 import mtgoracle.ui.kit.CardMode
@@ -80,7 +79,7 @@ fun choiceBoxRows(prompt: Prompt, mode: CardMode, maxRows: Int): Int {
         else -> 0
     }
     val hint = hintLines(prompt, cols).size
-    val frame = 2 + PROMPT_BUTTON_LINES * BUTTON_ROWS
+    val frame = 2 + PROMPT_BUTTON_ROWS
     return (frame + question + options + hint).coerceAtMost(maxRows).coerceAtLeast(frame + 2 + hint)
 }
 
@@ -129,7 +128,7 @@ fun ChoiceBox(
         Box(Modifier.padding(with(density) { cells.width.toDp() }, with(density) { cells.height.toDp() }).cells(cols - 2, rows - 2)) {
             PromptBody(
                 prompt, board, interaction, cols - 2, onClick, onHover,
-                contentRows = rows - 2 - PROMPT_BUTTON_LINES * BUTTON_ROWS, regionPrefix = "choice",
+                contentRows = rows - 2 - PROMPT_BUTTON_ROWS, regionPrefix = "choice",
                 cardOptions = true, cardMode = mode, onCardHover = onCardHover,
             )
         }

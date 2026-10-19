@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import mtgoracle.core.model.BoardState
 import mtgoracle.core.model.ChoicePrompt
@@ -54,7 +54,10 @@ import mtgoracle.ui.theme.Palette
  */
 const val PROMPT_CONTENT_ROWS = 9
 const val PROMPT_BUTTON_LINES = 2
-const val PROMPT_ROWS = PROMPT_CONTENT_ROWS + PROMPT_BUTTON_LINES * BUTTON_ROWS + 2 // + buttons and the border
+
+/** The buttons' rows: [PROMPT_BUTTON_LINES] lines of them, a blank row between two lines so their edges never touch. */
+const val PROMPT_BUTTON_ROWS = PROMPT_BUTTON_LINES * BUTTON_ROWS + PROMPT_BUTTON_LINES - 1
+const val PROMPT_ROWS = PROMPT_CONTENT_ROWS + PROMPT_BUTTON_ROWS + 2 // + the border
 
 /** The most rows a hint takes under the question; past that it is said without the keys the status line says. */
 private const val HINT_ROWS = 3
@@ -66,8 +69,27 @@ fun GridButton(label: String, target: ClickTarget, enabled: Boolean, onClick: (C
     GridText(" ")
 }
 
-/** Columns a row of [GridButton]s takes. */
-private fun buttonsCols(labels: List<String>) = labels.sumOf { it.length + 4 + 1 }
+/** Where a button of the prompt's goes: its line, and its first column. */
+data class ButtonSpot(val line: Int, val col: Int)
+
+/**
+ * The prompt's buttons placed on whole cells, each with its gap, a button never split from it: in the order
+ * given, wrapping to the next line, and one that fits no line is left out (null). [trailing] (Concede) has
+ * one place whatever the prompt, the last line's start, under the first button; it gives way (null) when the
+ * prompt's own buttons reach that line.
+ */
+fun layButtons(labels: List<String>, trailing: String?, cols: Int, lines: Int = PROMPT_BUTTON_LINES): Pair<List<ButtonSpot?>, ButtonSpot?> {
+    var line = 0
+    var col = 0
+    val spots = labels.map { label ->
+        val width = label.length + 4
+        if (col > 0 && col + width > cols) { line++; col = 0 }
+        if (line >= lines || width > cols) null else ButtonSpot(line, col).also { col += width + 1 }
+    }
+    val lastUsed = spots.filterNotNull().maxOfOrNull { it.line } ?: -1
+    val trailingSpot = if (trailing != null && lastUsed < lines - 1 && trailing.length + 4 <= cols) ButtonSpot(lines - 1, 0) else null
+    return spots to trailingSpot
+}
 
 /**
  * Everything the seat is being asked, in fixed rows: the question and its
@@ -91,7 +113,7 @@ fun PromptBody(
     cols: Int,
     onClick: (ClickTarget) -> Unit,
     onHover: (ClickTarget?) -> Unit,
-    /** A button of the board's own (Concede): at the right end of the buttons' last line, when the prompt's buttons fit the first. */
+    /** A button of the board's own (Concede): at the start of the buttons' last line, when the prompt's buttons fit the first. */
     trailing: Pair<String, ClickTarget>? = null,
     answers: Boolean = true,
     contentRows: Int = PROMPT_CONTENT_ROWS,
@@ -124,16 +146,24 @@ fun PromptBody(
             }
             hintLines.forEach { GridText(fit(it, cols), color = Palette.dim) }
         }
-        Box(Modifier.fillMaxWidth().cellHeight(PROMPT_BUTTON_LINES * BUTTON_ROWS).region("$regionPrefix-buttons")) {
-            val labels = if (pending != null) listOf("Pass", "Stay") else if (answers) buttons(prompt, state).map { it.first } else emptyList()
-            FlowRow(Modifier.fillMaxWidth()) {
-                if (pending != null) { GridButton("Pass", ManaWarningTargets.PASS, true, onClick); GridButton("Stay", ManaWarningTargets.STAY, true, onClick) }
-                else if (answers) buttons(prompt, state).forEach { (label, target, enabled) -> GridButton(label, target, enabled, onClick) }
+        Box(Modifier.fillMaxWidth().cellHeight(PROMPT_BUTTON_ROWS).region("$regionPrefix-buttons")) {
+            val shown = when {
+                pending != null -> listOf(Triple("Pass", ManaWarningTargets.PASS, true), Triple("Stay", ManaWarningTargets.STAY, true))
+                answers -> buttons(prompt, state)
+                else -> emptyList()
             }
-            // One place for it whatever the prompt; with the prompt's buttons on both lines it gives way (Ctrl+Q still concedes).
-            if (trailing != null && buttonsCols(labels) <= cols) Box(Modifier.align(Alignment.BottomEnd)) {
-                BigButton(trailing.first, trailing.second, true, onClick)
-            }
+            // Placed by cell, not flowed: each button rounded to pixels by itself drifted along a row, and Concede,
+            // pinned to a corner, sat against End Turn's edge (the user, 2026-10-19). With the prompt's buttons on
+            // both lines Concede gives way; Ctrl+Q still concedes.
+            val (spots, trailingSpot) = layButtons(shown.map { it.first }, trailing?.first, cols)
+            val cells = LocalCells.current
+            val density = LocalDensity.current
+            @Composable
+            fun At(spot: ButtonSpot, content: @Composable () -> Unit) = Box(
+                Modifier.offset(x = with(density) { (spot.col * cells.width).toDp() }, y = with(density) { (spot.line * (BUTTON_ROWS + 1) * cells.height).toDp() }),
+            ) { content() }
+            shown.forEachIndexed { i, (label, target, enabled) -> spots[i]?.let { At(it) { BigButton(label, target, enabled, onClick) } } }
+            if (trailing != null && trailingSpot != null) At(trailingSpot) { BigButton(trailing.first, trailing.second, true, onClick) }
         }
     }
 }
