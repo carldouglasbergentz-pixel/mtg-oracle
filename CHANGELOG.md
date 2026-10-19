@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-10-19
+
+A weekend's play, gone through: no more `SQLITE_BUSY` while the daily sync runs, the stack box up all game and where you put it (narrow when empty), the reveal panel where you left it, the command zone and the board's effects (The Monarch, The Initiative) each in a place of their own, energy shown, larger creatures where a half has room, lands that keep their places, a hand of any size that scrolls with the wheel, and the prompt's buttons on a grid. From 0.7.4, `update` installs it. Network play needs this version on both sides (protocol 3).
+
 ### Added
 - **The command zone has a line and a panel of its own.** A commander was listed with exile and opened in the exile panel; now `command N ▸` opens a panel of its own, and exile counts exile only. The line stays once the zone has held a card, so casting the commander moves nothing. `ZonePanelTest`.
 - **The Monarch, The Initiative, The Ring and dungeons sit with the emblems,** in the row at the half's midline edge, now called `effects` when it holds more than emblems; the command line and panel hold commanders only. Forge keeps those effects in the command zone as cards, and The Monarch read as a commander. `PlayerState.emblems` is `effects` (network protocol 3, unreleased). `EmblemsTest`, `EmblemGameTest`.
