@@ -54,6 +54,31 @@ class PileOrderTest {
     }
 
     @Test
+    fun `lands keep their places when Forge lists them in another order`() {
+        // Two lands long in play traded places back and forth (2026-10-19): the order of Forge's list set the row's.
+        val plains = listOf(card(120, "Plains", land = true), card(121, "Plains", land = true).copy(imageKey = "other-art"))
+        val tundra = card(122, "Tundra", land = true)
+        drive(withLands(plains + tundra)) { d, seat ->
+            val before = listOf(120, 122).map { d.registry[ClickTarget.Card(it)]!! }
+            for (shuffled in listOf(listOf(tundra) + plains.reversed(), listOf(plains[1], tundra, plains[0]), plains + tundra)) {
+                seat.board.value = withLands(shuffled)
+                d.settle(3)
+                assertEquals(before, listOf(120, 122).map { d.registry[ClickTarget.Card(it)] }, "every pile where it was, the same Plains on top: ${shuffled.map { it.id }}")
+                assertNull(d.registry[ClickTarget.Card(121)], "the pile shows the one Plains")
+            }
+        }
+    }
+
+    @Test
+    fun `a land name that leaves gives up its place, and one that comes goes last`() {
+        val order = mtgoracle.ui.board.LandOrder()
+        assertEquals(mapOf("Island" to 0, "Plains" to 1), order.ranks(listOf("Island", "Plains")))
+        assertEquals(mapOf("Island" to 0, "Plains" to 1), order.ranks(listOf("Plains", "Island")))
+        assertEquals(mapOf("Plains" to 0, "Tundra" to 1), order.ranks(listOf("Tundra", "Plains")))
+        assertEquals(mapOf("Plains" to 0, "Tundra" to 1, "Island" to 2), order.ranks(listOf("Island", "Plains", "Tundra")))
+    }
+
+    @Test
     fun `five different lands, the middle one tapped - the other four keep their places`() {
         val names = listOf("Island", "Plains", "Hallowed Fountain", "Flooded Strand", "Mystic Sanctuary")
         val lands = names.mapIndexed { i, n -> card(60 + i, n, land = true) }

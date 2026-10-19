@@ -126,6 +126,24 @@ class Looks(
     }
 }
 
+/**
+ * The order of a battlefield's land names, kept from one board to the next: a
+ * name keeps its place from when it was first seen until it leaves, and a new
+ * one goes last. The order of Forge's list alone set it, and two lands long in
+ * play traded places back and forth (the user, 2026-10-19).
+ */
+class LandOrder {
+    private val seen = mutableListOf<String>()
+
+    /** Each of [names]' rank, after forgetting names no longer there and adding new ones at the end. */
+    fun ranks(names: List<String>): Map<String, Int> {
+        val present = names.toSet()
+        seen.retainAll(present)
+        names.distinct().forEach { if (it !in seen) seen += it }
+        return seen.withIndex().associate { (i, name) -> name to i }
+    }
+}
+
 /** How many tokens alike make a pile (Lanes.creatures); fewer lie one by one. */
 const val TOKEN_PILE_FROM = 5
 
@@ -143,7 +161,7 @@ data class Slot(val cards: List<CardState>, val attached: List<CardState>) {
  * or how the current prompt treats it — so a card that must be picked on its
  * own is on its own.
  */
-class Lanes(cards: List<CardState>, looks: Looks, ownTurn: Boolean = true) {
+class Lanes(cards: List<CardState>, looks: Looks, ownTurn: Boolean = true, landOrder: LandOrder = LandOrder()) {
     // A land is new only on its controller's turn: on yours, the one they played on theirs is no news, and piles as any.
     private val battlefield = if (ownTurn) cards else cards.map { if (it.isLand && !it.isCreature && it.summoningSick) it.copy(summoningSick = false) else it }
     private val ids = battlefield.map { it.id }.toSet()
@@ -177,22 +195,22 @@ class Lanes(cards: List<CardState>, looks: Looks, ownTurn: Boolean = true) {
     val permanents: List<Slot> = single(loose.filter { !it.isCreature && !it.isLand && !it.typeLine.contains("Planeswalker") && !it.typeLine.contains("Battle") })
 
     /**
-     * Lands in piles, in a stable order: names as they first appear on the
-     * battlefield, and within a name the untapped pile first, the tapped one
+     * Lands in piles, in a stable order: names in the order [landOrder] first
+     * saw them, and within a name the untapped pile first, the tapped one
      * right after it, then any pile that differs otherwise (a land new this
      * turn among them). Tapping one card splits or merges that name's piles
-     * in place; no other pile moves.
+     * in place; no other pile moves. A pile shows its lowest id on top.
      */
     val lands: List<Slot> = run {
         val landCards = loose.filter { it.isLand && !it.isCreature }
-        val firstSeen = landCards.map { it.name }.distinct().withIndex().associate { (i, name) -> name to i }
+        val firstSeen = landOrder.ranks(landCards.map { it.name })
         landCards
             .groupBy { land ->
                 val attached = attachedTo(land)
                 if (attached.isNotEmpty()) listOf(land.name, "attached", land.id) // never stack a land with something on it
                 else listOf(land.name, land.tapped, land.summoningSick, land.counters, land.chosen, land.damage, land.faceDown, looks.emphasis(land), looks.mark(land))
             }
-            .values.map { group -> Slot(group, attachedTo(group.first())) }
+            .values.map { group -> group.sortedBy { it.id }.let { Slot(it, attachedTo(it.first())) } }
             .sortedWith(compareBy({ firstSeen.getValue(it.card.name) }, { variantRank(it, looks) }, { it.cards.minOf { c -> c.id } }))
     }
 
@@ -257,7 +275,8 @@ const val ZONE_COLUMN_MIN_ROWS = ZONE_FIXED_ROWS + 3 + 2
  */
 @Composable
 private fun Battlefield(player: PlayerState, far: Boolean, showHand: Boolean, looks: Looks, modifier: Modifier, mat: Playmat? = null, ownTurn: Boolean = true) {
-    val lanes = Lanes(player.battlefield, looks, ownTurn)
+    val landOrder = remember(player.id) { LandOrder() }
+    val lanes = Lanes(player.battlefield, looks, ownTurn, landOrder)
     // No frame of its own: the midline and the zone column bound it, and a border here only took a row each side (a
     // drawn look made it an empty title bar). Clipped, so a scrolled half stops at its edge.
     Box(modifier.background(Palette.background).clipToBounds()) {
