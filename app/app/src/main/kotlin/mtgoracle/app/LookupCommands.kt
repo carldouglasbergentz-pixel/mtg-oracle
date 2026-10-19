@@ -19,6 +19,7 @@ import mtgoracle.core.lookup.SearchNode
 import mtgoracle.core.lookup.SearchLanguage
 import mtgoracle.core.lookup.SearchPage
 import mtgoracle.core.lookup.SearchQuery
+import mtgoracle.data.DatabaseBusyException
 import mtgoracle.data.DeckWriter
 import mtgoracle.data.Lookup
 import mtgoracle.core.deck.DeckSection
@@ -211,6 +212,9 @@ class LookupCommands(
             // A gap in the schema means the database changed under the running app; the raw message says nothing actionable.
             val hint = if ("no such" in e.message.orEmpty()) " — restart the app: it brings the database to its schema" else ""
             say("ERR database: ${e.message}$hint", Tone.ERROR)
+        } catch (e: DatabaseBusyException) {
+            Log.warn("lookup waited out the sync: ${e.message}")
+            say("ERR ${e.message}", Tone.ERROR)
         } catch (e: Exception) {
             Log.error("lookup failed", e)
             say("ERR ${e::class.simpleName}: ${e.message}", Tone.ERROR)

@@ -13,7 +13,7 @@ import java.sql.Connection
  * [writable], every connection is read-only and a write fails loudly: the
  * tests that read the user's own database open it so (DbFixture.readOnly).
  */
-class MtgDb(val file: File, private val writable: Boolean = true) {
+class MtgDb(val file: File, private val writable: Boolean = true, private val writeWaitMillis: Int = WRITE_WAIT_MILLIS) {
 
     init {
         if (!file.isFile) throw MissingDatabaseException(file)
@@ -21,6 +21,8 @@ class MtgDb(val file: File, private val writable: Boolean = true) {
 
     companion object {
         private val openedForWriting = java.util.concurrent.ConcurrentHashMap.newKeySet<File>()
+
+        const val WRITE_WAIT_MILLIS = 15_000
 
         /**
          * Whether this process has opened [file] for writing. What the tests ask of the real database: its
@@ -51,8 +53,17 @@ class MtgDb(val file: File, private val writable: Boolean = true) {
             block(conn).also { conn.commit() }
         } catch (e: Exception) {
             conn.rollback()
-            throw e
+            throw if (e.isBusy()) DatabaseBusyException(e) else e
         }
+    }
+
+    /**
+     * A consistent copy of the database at [target], by SQLite's backup: a plain file copy misses what
+     * the WAL holds, and can tear while a checkpoint writes the file.
+     */
+    fun copyTo(target: File) {
+        target.parentFile?.mkdirs()
+        read { conn -> conn.createStatement().use { it.executeUpdate("backup to '${target.absolutePath.replace("'", "''")}'") } }
     }
 
     /** [block] on a read-write connection that is always rolled back: what a write would do, without doing it. */
@@ -69,7 +80,9 @@ class MtgDb(val file: File, private val writable: Boolean = true) {
         val config = SQLiteConfig().apply {
             setReadOnly(readOnly || !writable)
             enforceForeignKeys(foreignKeys)
-            busyTimeout = 5_000 // the TUI may be writing at the same moment
+            // Under WAL a reader never waits on the writer; a writer waits for the sync's transaction to end,
+            // which on the full data is up to ~9 s (cards). The weekly combos take longer: DatabaseBusyException.
+            busyTimeout = if (readOnly) 5_000 else writeWaitMillis
         }
         if (!readOnly && writable) openedForWriting += file.canonicalFile
         return config.createConnection("jdbc:sqlite:${file.path}").also(::addFold)
@@ -115,6 +128,8 @@ class MtgDb(val file: File, private val writable: Boolean = true) {
             val missing = Schema.shapeAt(1).missingIn(Shape.of(conn))
             if (missing.isNotEmpty()) throw SchemaTooOldException(file, missing)
         }
+        // Persistent in the file: from here on the sync's long writes don't lock out the window's reads.
+        conn.createStatement().use { it.execute("PRAGMA journal_mode = WAL") }
         val pending = Schema.MIGRATIONS.filter { it.version > maxOf(from, 1) }
         // Before any write, the version stamp included: a restored backup is exactly the database as it was.
         // A database just created holds nothing to lose.
@@ -151,6 +166,13 @@ class MtgDb(val file: File, private val writable: Boolean = true) {
         }
     }
 }
+
+private fun Throwable.isBusy(): Boolean =
+    generateSequence(this) { it.cause }.any { it is org.sqlite.SQLiteException && it.resultCode.code and 0xff == org.sqlite.SQLiteErrorCode.SQLITE_BUSY.code }
+
+/** A write that waited out the busy timeout behind another writer: in practice the sync, mid-source. */
+class DatabaseBusyException(cause: Throwable) :
+    IllegalStateException("the database is busy: a sync is writing it. Nothing was changed; try again in a moment.", cause)
 
 class MissingDatabaseException(val file: File) :
     IllegalStateException("No database at $file. Start the app and press [ Sync ], or run `mtg.cmd sync`: either creates it.")

@@ -19,8 +19,6 @@ import mtgoracle.ui.kit.ArtImages
 import mtgoracle.ui.kit.CardMode
 import mtgoracle.ui.kit.LocalArt
 import java.io.File
-import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 /**
  * The headless evidence run: a scripted seat plays one of your decks against
@@ -36,7 +34,8 @@ object Scripted {
         val out = File(opt["out"] ?: System.getProperty("mtgoracle.evidence") ?: "build/evidence").canonicalFile.also { it.mkdirs() }
         val copy = File(out, "mtg.db")
         check(copy.canonicalFile != paths.db.canonicalFile) { "refusing to use the real database" }
-        Files.copy(paths.db.toPath(), copy.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        copy.delete()
+        MtgDb(paths.db, writable = false).copyTo(copy)
         val db = MtgDb(copy).also { it.migrate(backups = null) } // a copy: no backup of it
         val library = Library(db)
         fun deck(name: String) = library.decks().firstOrNull { it.name.equals(name, ignoreCase = true) }?.let { library.deck(it.id) }

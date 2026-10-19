@@ -60,7 +60,7 @@ object FixtureDb {
     /** A throwaway copy of the fixture in its own temp dir. */
     fun copy(): File {
         val target = File(Files.createTempDirectory("mtg-oracle-fixture-").toFile(), "mtg.db")
-        Files.copy(file.toPath(), target.toPath())
+        MtgDb(file, writable = false).copyTo(target)
         return target
     }
 

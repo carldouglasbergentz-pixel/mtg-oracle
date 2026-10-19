@@ -2,6 +2,7 @@ package mtgoracle.app
 
 import mtgoracle.core.deck.DeckRefusal
 import mtgoracle.core.deck.DeckSection
+import mtgoracle.data.DatabaseBusyException
 import mtgoracle.data.DeckWriter
 import mtgoracle.data.Lookup
 import mtgoracle.forge.Log
@@ -44,7 +45,8 @@ class DeckEditing(
             "refused: ${e.message}"
         } catch (e: Exception) {
             Log.error("deck edit failed", e)
-            ui.refusal = Refusal("${e::class.simpleName}: ${e.message}", forceable = false)
+            // A busy database says what to do in its message; anything else is named by its class for the log reader.
+            ui.refusal = Refusal(if (e is DatabaseBusyException) e.message.orEmpty() else "${e::class.simpleName}: ${e.message}", forceable = false)
             "failed: ${e.message}"
         }
         refresh(deckId)

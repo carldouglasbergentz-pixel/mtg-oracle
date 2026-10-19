@@ -2,7 +2,6 @@ package mtgoracle.data
 
 import java.io.File
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 import java.sql.DriverManager
 
 /**
@@ -38,8 +37,8 @@ object DbFixture {
         check(available) { "no $realDb to copy" }
         val dir = Files.createTempDirectory("mtg-oracle-kt-test-").toFile()
         val copy = File(dir, "mtg.db")
-        Files.copy(realDb.toPath(), copy.toPath(), StandardCopyOption.COPY_ATTRIBUTES)
         check(copy.canonicalFile != realDb) { "refusing to use the real database" }
+        readOnly().copyTo(copy) // what the user's running app holds in its WAL, too
         MtgDb(copy).migrate(backups = null)
         // The user's own recorded games are theirs, not the tests': a test counts the rows it wrote.
         // (MatchTest broke the day the real DB got its first row.)

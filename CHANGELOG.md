@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **No more `SQLITE_BUSY` in the first minutes.** The daily sync starts a minute after the app and rewrites whole tables in transactions of up to nine seconds (cards); in SQLite's rollback journal that locked every other connection out, and a deck edit gave up after five. The database now runs in WAL mode (set by `migrate`, kept in the file): a read never waits on the sync, and a write waits up to 15 s for the sync's transaction to end. One that waits longer still (the weekly combos) says so, `the database is busy: a sync is writing it`, and changes nothing (`DatabaseBusyException`). Copies of the database go through SQLite's backup (`MtgDb.copyTo`), since a file copy misses what the WAL holds. `WalTest`.
+
 ## [0.7.4] - 2026-10-14
 
 A sweep for alignment and readability: box corners meet their sides, the analysis block's curve and colours line up, a commander deck reads `99 + commander`, floating boxes open where they cover nothing, each thing and each key is said once, every theme's dim text reads, and on the board red means tapped. From 0.7.3, `update` installs it. Network play needs this version on both sides.
