@@ -105,9 +105,12 @@ class Looks(
     val tier: FrameTier = FrameSize.tierOf(mode),
     /** Whether this half keeps a line under each card for attachments (only when one has any). */
     val attach: Boolean = true,
+    /** The creatures' frames: [tier] or larger, where the half has the rows (planTable). */
+    val creatureTier: FrameTier = tier,
 ) {
-    /** The same looks, for a half drawn at [tier], with or without the attachment line. */
-    fun sized(tier: FrameTier, attach: Boolean) = Looks(prompt, highlighted, mode, onClick, onHover, fresh, targeted, rotate, tier, attach)
+    /** The same looks, for a half drawn at [tier] (its creatures at [creatureTier]), with or without the attachment line. */
+    fun sized(tier: FrameTier, attach: Boolean, creatureTier: FrameTier = tier) =
+        Looks(prompt, highlighted, mode, onClick, onHover, fresh, targeted, rotate, tier, attach, creatureTier)
 
     fun emphasis(card: CardState): Emphasis = when {
         card.hidden -> Emphasis.NONE
@@ -255,12 +258,31 @@ fun bandRows(tier: FrameTier, attach: Boolean = true) = 1 + laneRows(tier, attac
  */
 fun slotCols(tier: FrameTier) = FrameSize.cols(tier, land = true) + 1
 
-/** A battlefield's zones as the planner sees them: slot widths per type zone. */
-fun zoneContents(lanes: Lanes, tier: FrameTier) = ZoneKind.entries.map { k ->
+/** A battlefield's zones as the planner sees them: slot widths per type zone, the creatures' at [creatureTier]. */
+fun zoneContents(lanes: Lanes, tier: FrameTier, creatureTier: FrameTier = tier) = ZoneKind.entries.map { k ->
     val slots = lanes.zone(k)
     // A pile of a name already on the row split off from it (tapped, picked, new): the centring leaves it out.
     val splits = slots.indices.filter { i -> k == ZoneKind.LANDS && slots.take(i).any { it.card.name == slots[i].card.name } }.toSet()
-    ZoneContent(k, slots.map { slotCols(tier) }, splits)
+    ZoneContent(k, slots.map { slotCols(if (k == ZoneKind.CREATURES) creatureTier else tier) }, splits)
+}
+
+/**
+ * How [lanes] are laid in a half [cols] by [rows]: the plan, and the looks it is drawn with. The creatures at
+ * their own larger frames when their row and the back row keep bands of their own and both fit the rows;
+ * else, as before, every card at the half's frames.
+ */
+fun planBattlefield(lanes: Lanes, looks: Looks, cols: Int, rows: Int): Pair<HalfPlan, Looks> {
+    if (looks.creatureTier != looks.tier) {
+        val contents = zoneContents(lanes, looks.tier, looks.creatureTier)
+        val plan = planHalf(contents, cols, bandsNeeded(contents, cols), centred = true)
+        val apart = plan.slots.none { s -> (s.zone in BACK_ROW) != (s.band >= plan.landsFrom) }
+        val height = plan.landsFrom * bandRows(looks.creatureTier, looks.attach) + (plan.bands - plan.landsFrom) * bandRows(looks.tier, looks.attach)
+        if (apart && height <= rows) return plan to looks
+    }
+    val uniform = looks.sized(looks.tier, looks.attach)
+    val band = bandRows(uniform.tier, uniform.attach)
+    val contents = zoneContents(lanes, uniform.tier)
+    return planHalf(contents, cols, minOf(maxOf(1, rows / band), bandsNeeded(contents, cols)), centred = true) to uniform
 }
 
 /** The fewest rows a zone column needs, border included: see planZoneColumn. */
@@ -291,12 +313,15 @@ private fun Battlefield(player: PlayerState, far: Boolean, showHand: Boolean, lo
             // The emblems' row sits at the midline edge: the top of the near half, the bottom of the far one.
             val emblems = emblemRows(player)
             val rows = cells.rows(constraints.maxHeight.toFloat()) - handRows - emblems
-            val band = bandRows(looks.tier, looks.attach)
             // As many bands as the cards need, never more: a row with room above it overlaps rather than spill onto a second band.
-            val contents = zoneContents(lanes, looks.tier)
-            val plan = planHalf(contents, cols, minOf(maxOf(1, rows / band), bandsNeeded(contents, cols)), centred = true)
+            val (plan, sized) = planBattlefield(lanes, looks, cols, rows)
+            // The creatures' bands (from the midline) at their frames, the back row's at the half's.
+            fun bandLooks(b: Int) = if (b < plan.landsFrom) sized.sized(sized.creatureTier, sized.attach) else sized.sized(sized.tier, sized.attach)
+            val creatureBand = bandRows(sized.creatureTier, sized.attach)
+            val backBand = bandRows(sized.tier, sized.attach)
+            fun bandHeight(b: Int) = if (b < plan.landsFrom) creatureBand else backBand
             // More bands than rows is the last resort: then the half scrolls. Otherwise it fits exactly.
-            val contentRows = maxOf(rows, plan.bands * band)
+            val contentRows = maxOf(rows, (0 until plan.bands).sumOf(::bandHeight))
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                 Box(Modifier.fillMaxWidth().cellHeight(contentRows + handRows + emblems)) {
                     if (handRows > 0) HandLane(player, looks)
@@ -306,9 +331,9 @@ private fun Battlefield(player: PlayerState, far: Boolean, showHand: Boolean, lo
                     for (b in 0 until plan.bands) {
                         // Rows from the midline: nonland bands pack outwards from it (band 0 touches it); the
                         // lands bands pack inwards from the player's edge, so free rows fall between the two.
-                        val fromMidline = if (b < plan.landsFrom) b * band else contentRows - (plan.bands - b) * band
-                        val y = if (far) handRows + contentRows - fromMidline - band else emblems + fromMidline
-                        BandView(b, plan, lanes, looks, cols, if (far) "far" else "near", Modifier.offset(y = with(density) { (y * cells.height).toDp() }), onMat = mat != null)
+                        val fromMidline = if (b < plan.landsFrom) b * creatureBand else contentRows - (plan.bands - b) * backBand
+                        val y = if (far) handRows + contentRows - fromMidline - bandHeight(b) else emblems + fromMidline
+                        BandView(b, plan, lanes, bandLooks(b), cols, if (far) "far" else "near", Modifier.offset(y = with(density) { (y * cells.height).toDp() }), onMat = mat != null)
                     }
                 }
             }

@@ -81,10 +81,12 @@ class AnchoringTest {
             val far = d.registry[ClickTarget.Control("region:far-field")]!!
             assertTrue(kotlin.math.abs(near.height - far.height) <= 20f, "a straight 50/50: $near, $far")
             val mine = d.registry[ClickTarget.Card(100)]!!
-            // One frame for every card on the table: a creature, an enchantment and a land the same size.
+            // One frame for the back row: an enchantment and a land the same size; the creatures that or larger (CreatureTierTest).
             // An overlapped card is clicked by its strip; the last of a row lies whole.
-            for (id in listOf(111, 128)) assertEquals(mine.width, d.registry[ClickTarget.Card(id)]!!.width, 1f, "card $id is the creature's size")
-            for (id in 120..128) assertEquals(mine.height, d.registry[ClickTarget.Card(id)]!!.height, 1f, "land $id is the creature's height")
+            val enchantment = d.registry[ClickTarget.Card(111)]!!
+            assertEquals(enchantment.width, d.registry[ClickTarget.Card(128)]!!.width, 1f, "the last land is the enchantment's size")
+            for (id in 120..128) assertEquals(enchantment.height, d.registry[ClickTarget.Card(id)]!!.height, 1f, "land $id is the enchantment's height")
+            assertTrue(mine.height >= enchantment.height - 1f, "a creature is never smaller than the back row: $mine, $enchantment")
             val held = d.registry.targets.filterIsInstance<ClickTarget.Card>().filter { it.id in listOf(20, 21, 22) }.mapNotNull { d.registry[it] }
             assertTrue(held.isNotEmpty() && held.all { it.height <= mine.height + 1f }, "no card in hand drawn larger than yours on the table: $mine vs $held")
             val ninth = d.registry[ClickTarget.Card(128)]
@@ -94,7 +96,7 @@ class AnchoringTest {
     }
 
     @Test
-    fun `a card is the same size on either side - one row of yours, two of theirs`() {
+    fun `a row is the same size on either side - one row of yours, two of theirs`() {
         // As in game 1 against Ellie & Ellie: your lands, Chandra and Teferi; their lands and two creatures.
         val mine = listOf("Tundra", "Otawara, Soaring City", "Island", "Plains", "Meticulous Archive").mapIndexed { i, n -> card(400 + i, n, land = true, tapped = i > 0) } +
             listOf(card(410, "Chandra, Chill of Compliance", type = "Legendary Planeswalker - Chandra"), card(411, "Teferi, Time Raveler", type = "Legendary Planeswalker - Teferi"))
@@ -105,7 +107,11 @@ class AnchoringTest {
             d.settle(5)
             val myLand = d.registry[ClickTarget.Card(400)]!!
             val theirCreature = d.registry[ClickTarget.Card(430)]!!
-            assertEquals(myLand.height, theirCreature.height, 1f, "one size for the table: $myLand, $theirCreature")
+            // Tapped beside tapped: a tapped card is turned, so its rect is not an upright one's.
+            val (myTapped, theirTapped) = d.registry[ClickTarget.Card(401)]!! to d.registry[ClickTarget.Card(420)]!!
+            assertEquals(myTapped.height, theirTapped.height, 1f, "one size for each row across the table: $myTapped, $theirTapped")
+            // The creatures may take larger frames than the back row where the rows are there (CreatureTierTest), never smaller.
+            assertTrue(theirCreature.height >= myLand.height - 1f, "$myLand, $theirCreature")
             d.savePng(File(pngDir, "anchoring-one-size.png"))
         }
     }

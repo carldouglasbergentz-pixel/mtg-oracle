@@ -316,10 +316,21 @@ fun BoardScreen(
                                     if (layoutScore(zones, fieldCols) > best.getValue(p.id)) return Int.MAX_VALUE / 2
                                     return bandsNeeded(zones, fieldCols) * bandRows(t, attach(p)) + emblemRows(p) + if (handLane) FrameSize.rows(t) else 0
                                 }
+                                // The rows with the creatures at [c] and the rest at [t]: as many creature bands as at [t], each a row of its own.
+                                fun wantsCreatures(p: mtgoracle.core.model.PlayerState, c: FrameTier, t: FrameTier, handLane: Boolean): Int {
+                                    val creatures = zonesAt(p, c).filter { it.kind !in BACK_ROW }
+                                    if (c == t || creatures.all { it.widths.isEmpty() }) return wants(p, t, handLane)
+                                    val creatureBands = bandsNeeded(creatures, fieldCols)
+                                    if (creatureBands > bandsNeeded(zonesAt(p, t).filter { it.kind !in BACK_ROW }, fieldCols)) return Int.MAX_VALUE / 2
+                                    val back = zonesAt(p, t).filter { it.kind in BACK_ROW }
+                                    val backBands = if (back.all { it.widths.isEmpty() }) 0 else bandsNeeded(back, fieldCols)
+                                    return creatureBands * bandRows(c, attach(p)) + backBands * bandRows(t, attach(p)) + emblemRows(p) + if (handLane) FrameSize.rows(t) else 0
+                                }
                                 // The hand at most the normal frames: the rows a larger hand took go to the table.
                                 planTable(rows - MIDLINE_ROWS, tiers, handRows = { if (it.ordinal < HAND_LARGEST.ordinal) Int.MAX_VALUE / 8 else FrameSize.rows(it) + 2 },
                                     farWants = { wants(far, it, handLane = showAllHands) }, nearWants = { wants(near, it, handLane = false) },
-                                    halfFloor = ZONE_COLUMN_MIN_ROWS)
+                                    halfFloor = ZONE_COLUMN_MIN_ROWS,
+                                    farCreatures = { c, t -> wantsCreatures(far, c, t, handLane = showAllHands) }, nearCreatures = { c, t -> wantsCreatures(near, c, t, handLane = false) })
                             }
                             Row(Modifier.fillMaxSize()) {
                                 // MTGO's left column: the opponent's zones level with their half, the prompt, your zones down to the bottom.
@@ -354,8 +365,8 @@ fun BoardScreen(
                                         // Across the table: the opponent (or, watching, player one) above the midline, you below.
                                         val (far, near) = sides
                                         val attach = { p: mtgoracle.core.model.PlayerState -> p.battlefield.any { it.attachedToId != null } }
-                                        val farLooks = looks.sized(plan.farTier, attach(far))
-                                        val nearLooks = looks.sized(plan.nearTier, attach(near))
+                                        val farLooks = looks.sized(plan.farTier, attach(far), plan.creatureTier)
+                                        val nearLooks = looks.sized(plan.nearTier, attach(near), plan.creatureTier)
                                         Column(Modifier.fillMaxWidth().cellHeight(plan.farRows + MIDLINE_ROWS + plan.nearRows).onGloballyPositioned { val r = it.boundsInWindow(); if (r != table) table = r }) {
                                             PlayerField(far, far = true, showHand = showAllHands, looks = farLooks, modifier = Modifier.fillMaxWidth().cellHeight(plan.farRows), mat = theirMat,
                                                 ownTurn = far.id == b.activePlayerId)
@@ -366,7 +377,7 @@ fun BoardScreen(
                                         val showNearHand = b.seat != null || showAllHands
                                         BoxPane(if (showNearHand) "hand ${near.handCount}" else "hand ${near.handCount} · hidden, H shows",
                                             Modifier.fillMaxWidth().weight(1f).region("hand")) {
-                                            if (showNearHand) HandLane(near, nearLooks.sized(plan.handTier, false))
+                                            if (showNearHand) HandLane(near, looks.sized(plan.handTier, false))
                                         }
                                     }
                                 }

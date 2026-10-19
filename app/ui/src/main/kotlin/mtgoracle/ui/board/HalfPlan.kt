@@ -89,8 +89,14 @@ fun planZoneColumn(rows: Int, graveyard: Int, exile: Int, ladderWanted: Boolean,
 /** Whether a zone column of [rows] inner rows has room for the whole stop ladder. */
 fun ladderFits(rows: Int, handLine: Boolean): Boolean = planZoneColumn(rows, 0, 0, ladderWanted = true, handLine = handLine).ladderRows == LADDER_FULL
 
-/** How the table is sized: each half's frame tier and rows, and the hand pane's tier and rows. */
-data class TablePlan(val nearTier: FrameTier, val farTier: FrameTier, val handTier: FrameTier, val handRows: Int, val farRows: Int, val nearRows: Int)
+/**
+ * How the table is sized: each half's frame tier and rows, and the hand pane's tier and rows. [creatureTier]:
+ * the creatures' frames on both halves, the halves' own or larger.
+ */
+data class TablePlan(
+    val nearTier: FrameTier, val farTier: FrameTier, val handTier: FrameTier, val handRows: Int, val farRows: Int, val nearRows: Int,
+    val creatureTier: FrameTier = nearTier,
+)
 
 /** The largest frames on the table: XL took a sparse half's cards larger than MTGO ever draws them. */
 val TABLE_LARGEST = FrameTier.LARGE
@@ -122,12 +128,20 @@ private const val HAND_SHARE = 4
  * down to the compact frames with it. When no frames fit, the smallest
  * overlap.
  *
+ * The creatures then take the largest frames, the table's or larger, that
+ * both halves still have the rows for ([farCreatures] / [nearCreatures]: the
+ * rows a half needs with its creatures at the first tier and the rest at the
+ * second): a row of lands and planeswalkers wide enough to take the whole
+ * table down a size left a lone creature small in an empty half (the user,
+ * 2026-10-19).
+ *
  * [farWants] / [nearWants] are the rows a half needs at a tier; [handRows]
  * the hand pane's.
  */
 fun planTable(
     rows: Int, tiers: List<FrameTier>, handRows: (FrameTier) -> Int,
     farWants: (FrameTier) -> Int, nearWants: (FrameTier) -> Int, halfFloor: Int,
+    farCreatures: ((FrameTier, FrameTier) -> Int)? = null, nearCreatures: ((FrameTier, FrameTier) -> Int)? = null,
 ): TablePlan {
     fun halves(hand: FrameTier): TablePlan {
         val handRowsHere = handRows(hand)
@@ -136,7 +150,9 @@ fun planTable(
         fun tierFor(rowsHere: Int, wants: (FrameTier) -> Int) = tiers.firstOrNull { wants(it) <= rowsHere } ?: tiers.last()
         // One size for the table: the smaller of what each half fits.
         val table = tiers[maxOf(tiers.indexOf(tierFor(near, nearWants)), tiers.indexOf(tierFor(far, farWants)))]
-        return TablePlan(table, table, hand, handRowsHere, far, near)
+        val creatures = if (farCreatures == null || nearCreatures == null) table
+            else tiers.take(tiers.indexOf(table) + 1).firstOrNull { t -> farCreatures(t, table) <= far && nearCreatures(t, table) <= near } ?: table
+        return TablePlan(table, table, hand, handRowsHere, far, near, creatures)
     }
     val hands = tiers.filter { handRows(it) * HAND_SHARE <= rows && (rows - handRows(it)) / 2 >= halfFloor }.ifEmpty { listOf(tiers.last()) }
     // The largest hand no larger than the near half's frames, or the floor; a smaller hand leaves the halves more rows, so look on down.

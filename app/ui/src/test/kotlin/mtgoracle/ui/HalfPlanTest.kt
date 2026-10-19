@@ -82,6 +82,25 @@ class HalfPlanTest {
     }
 
     @Test
+    fun `the creatures take larger frames than the back row where both halves have the rows`() {
+        val large = mtgoracle.ui.kit.FrameTier.LARGE
+        val full = mtgoracle.ui.kit.FrameTier.FULL
+        val tiers = listOf(large, full, mtgoracle.ui.kit.FrameTier.COMPACT)
+        // A back row wide enough to take the table to FULL; a lone creature with room above it.
+        val wide = { t: mtgoracle.ui.kit.FrameTier -> if (t == large) 999 else 2 * (1 + frameRows(t)) }
+        val oneLarge = { c: mtgoracle.ui.kit.FrameTier, t: mtgoracle.ui.kit.FrameTier -> (1 + frameRows(c)) + (1 + frameRows(t)) }
+        val roomy = mtgoracle.ui.board.planTable(100, tiers, { frameRows(it) + 2 }, wide, wide, 13, farCreatures = oneLarge, nearCreatures = oneLarge)
+        assertEquals(full, roomy.nearTier, "the back row sets the table's frames: $roomy")
+        assertEquals(full, roomy.farTier)
+        assertEquals(large, roomy.creatureTier, "the creatures, with the rows, a size up: $roomy")
+        // One half without the rows: the creatures stay at the table's frames on both sides.
+        val tight = mtgoracle.ui.board.planTable(100, tiers, { frameRows(it) + 2 }, wide, wide, 13, farCreatures = oneLarge, nearCreatures = { c, t -> if (c == large) 999 else oneLarge(c, t) })
+        assertEquals(full, tight.creatureTier, "a creature is the same size on either side: $tight")
+        // No creature rule given: as before, one size.
+        assertEquals(roomy.nearTier, mtgoracle.ui.board.planTable(100, tiers, { frameRows(it) + 2 }, wide, wide, 13).creatureTier)
+    }
+
+    @Test
     fun `bands needed - the fewest that show every card with no overlap, middle zones sharing`() {
         assertEquals(3, mtgoracle.ui.board.bandsNeeded(crowded(), 150), "creatures; the back row - nine lands, then artifacts and walkers - on two")
         assertEquals(1, mtgoracle.ui.board.bandsNeeded(emptyList(), 150))
