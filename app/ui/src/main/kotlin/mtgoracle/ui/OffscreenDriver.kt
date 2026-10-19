@@ -149,6 +149,15 @@ class OffscreenDriver(
         return false
     }
 
+    /** A click at [at] in the window, whatever is drawn there: for what lies under something else. */
+    fun clickAt(at: Offset) {
+        frame()
+        scene.sendPointerEvent(PointerEventType.Move, at)
+        scene.sendPointerEvent(PointerEventType.Press, at)
+        scene.sendPointerEvent(PointerEventType.Release, at)
+        frame()
+    }
+
     /** Presses on [target], moves the mouse by [by] in small steps, releases: a drag, as a hand makes it. */
     fun drag(target: ClickTarget, by: Offset, steps: Int = 12): Boolean {
         frame()

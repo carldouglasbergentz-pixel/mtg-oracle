@@ -143,11 +143,8 @@ fun BoardScreen(
     val registry = LocalClickRegistry.current ?: remember { ClickRegistry() }
 
     fun arrange(next: BoardLayout) { arrangement = next; onLayoutChange(next) }
-    // The stack box folds by itself over cards the prompt wants clicked; the viewer can still open it for that prompt.
-    var stackOpenFor by remember { mutableStateOf<Long?>(null) }
-    var stackAutoFolded by remember { mutableStateOf(false) }
-    fun openStack() { if (arrangement.stackCollapsed) arrange(arrangement.copy(stackCollapsed = false)); stackOpenFor = prompt?.id }
-    fun foldStack() { stackOpenFor = null; arrange(arrangement.copy(stackCollapsed = true)) }
+    fun openStack() { if (arrangement.stackCollapsed) arrange(arrangement.copy(stackCollapsed = false)) }
+    fun foldStack() { arrange(arrangement.copy(stackCollapsed = true)) }
     // When the prompt on screen first showed. A click meant for the one before (a second OK, a double-click)
     // landed on the reveal that followed it: Cloud's Lion Sash was shown and closed in the same half second.
     val shownAt = remember(prompt?.id) { System.nanoTime() }
@@ -241,7 +238,7 @@ fun BoardScreen(
                     }
                     if (onExtraKey(event.key)) return@onPreviewKeyEvent true
                     if (event.key == Key.H && seat?.canShowAllHands == true) { seat.setShowAllHands(!showAllHands); return@onPreviewKeyEvent true }
-                    if (event.key == Key.S) { if (arrangement.stackCollapsed || stackAutoFolded) openStack() else foldStack(); return@onPreviewKeyEvent true }
+                    if (event.key == Key.S) { if (arrangement.stackCollapsed) openStack() else foldStack(); return@onPreviewKeyEvent true }
                     if (event.key == Key.R && !event.isCtrlPressed) { arrange(arrangement.copy(rotateTapped = !arrangement.rotateTapped)); return@onPreviewKeyEvent true }
                     if (event.key == Key.L && !event.isCtrlPressed) { arrange(arrangement.copy(logSteps = !arrangement.logSteps)); return@onPreviewKeyEvent true }
                     // Ctrl+←/→ moves the right column's edge, with Shift the zone columns' edge: the border goes the arrow's way.
@@ -386,16 +383,17 @@ fun BoardScreen(
                     }
                 }
                 val watchHint = if (seat?.canShowAllHands == true) listOf("H" to if (showAllHands) "hide hands" else "show hands") else emptyList()
-                val stackHint = listOf("S" to if (arrangement.stackCollapsed || stackAutoFolded) "open stack" else "fold stack", "R" to if (arrangement.rotateTapped) "tapped: turned" else "tapped: upright",
+                val stackHint = listOf("S" to if (arrangement.stackCollapsed) "open stack" else "fold stack", "R" to if (arrangement.rotateTapped) "tapped: turned" else "tapped: upright",
                     "L" to if (arrangement.logSteps) "log: events only" else "log: every step")
                 val matchHint = if (matchControls != null) listOf("Ctrl+Q" to "concede") else emptyList()
                 StatusLine(hints(prompt) + stackHint + matchHint + watchHint + extraHints, notice ?: yieldStatus, totalCols, Modifier.region("status"), warning = warning)
             }
             val sides = b?.sides
-            if (b != null && sides != null && b.stack.isNotEmpty() && midline != Rect.Zero && prompt !is SideboardPrompt) {
-                StackLayer(b, sides.first.id, prompt, mode, cells, registry, arrangement, ::arrange, midline, header, table, leftCols, totalCols, totalRows, onClick, onHover,
-                    forceOpen = stackOpenFor != null && stackOpenFor == prompt?.id, onAutoFolded = { stackAutoFolded = it }, barEnd = leftCols - headerEndCols(title))
-            } else if (stackAutoFolded) SideEffect { stackAutoFolded = false }
+            // Up the whole game, empty or not: a box that came and went with the stack was a box that popped up.
+            if (b != null && sides != null && midline != Rect.Zero && prompt !is SideboardPrompt) {
+                StackLayer(b, sides.first.id, prompt, mode, cells, arrangement, ::arrange, midline, header, table, leftCols, totalCols, totalRows, onClick, onHover,
+                    barEnd = leftCols - headerEndCols(title))
+            }
             if (b != null && sides != null && table != Rect.Zero && prompt !is SideboardPrompt) {
                 for (key in openPanels) {
                     ZonePanelLayer(key, if (key.far) sides.first else sides.second, looks, cells, registry, arrangement, ::arrange, midline, table, panes.zoneCols, leftCols, totalCols, totalRows)
@@ -447,64 +445,46 @@ fun BoardScreen(
 }
 
 /**
- * The stack box, floating. Where the viewer put it (or centred on the
- * midline over the table) — unless that covers a card the current prompt
- * wants clicked: then across the midline, or folded to its bar, which the
- * viewer can still open for that prompt ([forceOpen]). Dragged by
- * its top edge; the new place is the viewer's, persisted, and kept inside
- * the window when it shrinks.
+ * The stack box, floating, where the viewer put it (or at the table's right
+ * end on the midline), and nowhere else: it stepped aside from the prompt's
+ * cards once, and a box that moved by itself was one nobody could find (the
+ * user, 2026-10-19). What it covers is clicked through it, outside its items.
+ * Dragged by its top edge; the new place is the viewer's, persisted, and kept
+ * inside the window when it shrinks. It grows down from its top as the stack fills.
  */
 @Composable
 private fun StackLayer(
-    b: BoardState, farId: Int, prompt: Prompt?, mode: CardMode, cells: Cells, registry: ClickRegistry,
+    b: BoardState, farId: Int, prompt: Prompt?, mode: CardMode, cells: Cells,
     arrangement: BoardLayout, arrange: (BoardLayout) -> Unit, midline: Rect, header: Rect, table: Rect,
     leftCols: Int, totalCols: Int, totalRows: Int,
     onClick: (ClickTarget) -> Unit, onHover: (ClickTarget?) -> Unit,
-    forceOpen: Boolean, onAutoFolded: (Boolean) -> Unit,
     /** Where the folded bar ends on the header's line: before its end title. */
     barEnd: Int,
 ) {
     var drag by remember { mutableStateOf(Offset.Zero) }
-    var dragging by remember { mutableStateOf(false) }
-    // The cards' places are known only after a frame; look again once the prompt's layout has settled.
-    var settled by remember { mutableIntStateOf(0) }
-    LaunchedEffect(prompt?.id, b.stack.size) { withFrameNanos { }; settled++ }
 
     val rows = stackBoxRows(b.stack, mode, maxRows = maxOf(5, cells.rows(table.height)))
     val midRow = cells.rows(midline.top)
     // By default at the table's right end: lanes fill from the left, so that is where cards are fewest,
-    // and the midline's trail, which reads from the left, stays in view.
+    // and the midline's trail, which reads from the left, stays in view. Its top is fixed, so it grows downwards.
     val col = clampCells(arrangement.stackCol ?: (leftCols - STACK_BOX_COLS - 1), STACK_BOX_COLS, totalCols)
-    val row = clampCells(arrangement.stackRow ?: (midRow + MIDLINE_ROWS / 2 - rows / 2), rows, totalRows)
-    fun at(c: Int, r: Int) = Rect(c * cells.width, r * cells.height, (c + STACK_BOX_COLS) * cells.width, (r + rows) * cells.height)
-    val placement = if (dragging) StackPlacement.AS_SET else settled.let {
-        placeStackBox(at(col, row), above = at(col, clampCells(midRow - rows, rows, totalRows)),
-            below = at(col, clampCells(midRow + MIDLINE_ROWS, rows, totalRows)), midlineY = midline.center.y, legal = legalRects(prompt, registry))
-    }.let { if (it == StackPlacement.FOLDED && forceOpen) StackPlacement.AS_SET else it }
-    val autoFolded = !arrangement.stackCollapsed && placement == StackPlacement.FOLDED
-    SideEffect { onAutoFolded(autoFolded) }
-    if (arrangement.stackCollapsed || placement == StackPlacement.FOLDED) {
+    val row = clampCells(arrangement.stackRow ?: (midRow + MIDLINE_ROWS / 2 - EMPTY_STACK_ROWS / 2), rows, totalRows)
+    if (arrangement.stackCollapsed) {
         // On the header's rule line, just before its end title: no card is ever drawn there, and the title stays.
         val barCols = stackBarText(b.stack.size).length
         StackBar(b.stack.size, onClick, Modifier.offset { IntOffset(((barEnd - barCols - 1) * cells.width).roundToInt(), header.top.roundToInt()) })
         return
     }
-    val shownRow = when (placement) {
-        StackPlacement.ABOVE_MIDLINE -> clampCells(midRow - rows, rows, totalRows)
-        StackPlacement.BELOW_MIDLINE -> clampCells(midRow + MIDLINE_ROWS, rows, totalRows)
-        else -> row
-    }
     StackBox(
         b, farId, mode, picks = highlightedRefs(prompt), rows = rows, onClick = onClick, onHover = onHover,
-        onDrag = { dragging = true; drag += it },
+        onDrag = { drag += it },
         onDragEnd = {
             val c = clampCells(((col * cells.width + drag.x) / cells.width).roundToInt(), STACK_BOX_COLS, totalCols)
-            val r = clampCells(((shownRow * cells.height + drag.y) / cells.height).roundToInt(), rows, totalRows)
+            val r = clampCells(((row * cells.height + drag.y) / cells.height).roundToInt(), rows, totalRows)
             drag = Offset.Zero
-            dragging = false
             arrange(arrangement.copy(stackCol = c, stackRow = r))
         },
-        modifier = Modifier.offset { IntOffset((col * cells.width + drag.x).roundToInt(), (shownRow * cells.height + drag.y).roundToInt()) },
+        modifier = Modifier.offset { IntOffset((col * cells.width + drag.x).roundToInt(), (row * cells.height + drag.y).roundToInt()) },
     )
 }
 
@@ -531,7 +511,9 @@ private fun ZonePanelLayer(
         val mid = if (key.far) cells.rows(midline.top) - rows else cells.rows(midline.bottom)
         val sides = listOf(zoneCols + 1, leftCols - cols - 1).let { if (key.zone == PileZone.GRAVEYARD) it else it.reversed() }
         val tries = listOf(edge, mid).flatMap { r -> sides.map { c -> c to r } }
-        val cards = registry.targets.filterIsInstance<ClickTarget.Card>().mapNotNull { registry[it] }
+        // The stack box is up all game now: a panel opened over it hid the one or the other.
+        val cards = registry.targets.filterIsInstance<ClickTarget.Card>().mapNotNull { registry[it] } + stackBoxRects(registry) +
+            registry.targets.filterIsInstance<ClickTarget.Control>().filter { it.name.startsWith("region:zone-panel-") && !it.name.endsWith("-handle") }.mapNotNull { registry[it] }
         fun at(c: Int, r: Int) = Rect(c * cells.width, r * cells.height, (c + cols) * cells.width, (r + rows) * cells.height)
         tries.firstOrNull { (c, r) -> cards.none { it.overlaps(at(c, r)) } } ?: tries.first()
     }

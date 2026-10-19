@@ -58,9 +58,12 @@ private fun textCols(mode: CardMode) = STACK_BOX_COLS - 2 - FrameSize.cols(mode)
 fun stackItemRows(item: StackEntry, mode: CardMode): Int =
     maxOf(FrameSize.rows(mode), 2 + minOf(ITEM_TEXT_ROWS, wrap(item.text, textCols(mode)).size))
 
+/** Rows the box takes with nothing on the stack: its border and the line that says so. */
+const val EMPTY_STACK_ROWS = 3
+
 /** Rows the expanded box takes for [items], at most [maxRows]: each item's rows, a line between, the border. */
 fun stackBoxRows(items: List<StackEntry>, mode: CardMode, maxRows: Int): Int =
-    minOf(maxRows, 2 + items.sumOf { stackItemRows(it, mode) } + maxOf(0, items.size - 1)).coerceAtLeast(3)
+    minOf(maxRows, 2 + items.sumOf { stackItemRows(it, mode) } + maxOf(0, items.size - 1)).coerceAtLeast(EMPTY_STACK_ROWS)
 
 /** The folded bar's text; its width is the bar's width. */
 fun stackBarText(items: Int) = " stack: $items · S opens "
@@ -74,6 +77,8 @@ fun StackEntry.face(): CardFace = source?.copy(tapped = false)?.face() ?: CardFa
  * of object it is, its text and its targets. Solid, bordered, and draggable
  * by its top edge; clicking an item picks it when a prompt wants a stack
  * object. It takes no layout space — see BoardScreen for where it floats.
+ * Empty, it is one line that says so. Only its handle and its items take the
+ * pointer: a click anywhere else reaches the card beneath.
  */
 @Composable
 fun StackBox(
@@ -95,9 +100,8 @@ fun StackBox(
     val textCols = textCols(mode)
     Box(
         modifier.cells(STACK_BOX_COLS, rows).chromeShape().background(Palette.background)
-            .boxBorder("stack · ${board.stack.size} · top first", right = "drag · S folds", border = Border.DOUBLE, color = Palette.accent)
-            // Solid to the pointer as well as the eye: a click on the panel never reaches the card beneath.
-            .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
+            .boxBorder(if (board.stack.isEmpty()) "stack" else "stack · ${board.stack.size} · top first", right = "drag · S folds",
+                border = Border.DOUBLE, color = if (board.stack.isEmpty()) Palette.dim else Palette.accent)
             .region("stack-box"),
     ) {
         // The top edge is the handle. The gesture outlives the recompositions it causes, so it reads the latest callbacks.
@@ -108,6 +112,7 @@ fun StackBox(
         })
         Box(Modifier.padding(with(density) { cells.width.toDp() }, with(density) { cells.height.toDp() }).cells(inner, rows - 2)) {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (board.stack.isEmpty()) GridText("empty", color = Palette.dim)
                 board.stack.forEachIndexed { i, item ->
                     if (i > 0) RuleLine(inner)
                     val theirs = item.controllerId == farId

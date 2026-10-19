@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **The stack box is up all game, and stays where you put it.** It said `stack · empty` between spells instead of popping up with the first, and it no longer steps across the midline or folds by itself over cards the prompt wants clicked: what it covers is clicked through it, outside its items. It grows down from its top. Graveyard, exile and command panels open clear of it and of each other. `StackBoxTest`.
+
 ### Fixed
 - **No more `SQLITE_BUSY` in the first minutes.** The daily sync starts a minute after the app and rewrites whole tables in transactions of up to nine seconds (cards); in SQLite's rollback journal that locked every other connection out, and a deck edit gave up after five. The database now runs in WAL mode (set by `migrate`, kept in the file): a read never waits on the sync, and a write waits up to 15 s for the sync's transaction to end. One that waits longer still (the weekly combos) says so, `the database is busy: a sync is writing it`, and changes nothing (`DatabaseBusyException`). Copies of the database go through SQLite's backup (`MtgDb.copyTo`), since a file copy misses what the WAL holds. `WalTest`.
 - **The prompt's buttons sit on whole cells.** Concede was pinned to the box's corner, against End Turn's edge and lined up with nothing, and a flowed row of buttons drifted a pixel each and could wrap a button away from its gap. The buttons are placed by cell now, a blank row between their two lines, and Concede starts the second line under the first button. `layButtons`, `PromptButtonsTest`.

@@ -11,10 +11,9 @@ import mtgoracle.core.model.InputKind
 import mtgoracle.core.model.InputPrompt
 import mtgoracle.core.model.SeatAction
 import mtgoracle.ui.board.BoardLayout
+import mtgoracle.ui.board.STACK_BOX_COLS
 import mtgoracle.ui.board.BoardScreen
-import mtgoracle.ui.board.StackPlacement
 import mtgoracle.ui.board.clampCells
-import mtgoracle.ui.board.placeStackBox
 import mtgoracle.ui.kit.ArtImages
 import mtgoracle.ui.kit.CardMode
 import mtgoracle.ui.kit.ClickTarget
@@ -28,7 +27,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** The floating stack box: over the table, never in its layout, never over what you must click. */
+/** The floating stack box: over the table, never in its layout, up all game, and where the viewer put it. */
 class StackBoxTest {
     private val art = ArtImages(FakeArt(File(pngDir, "fake-art")))
     private val box = ClickTarget.Control("region:stack-box")
@@ -51,15 +50,17 @@ class StackBoxTest {
     }
 
     @Test
-    fun `the box takes no layout space - no region moves when it appears, folds or opens`() {
+    fun `the box takes no layout space - no region moves when it fills, folds or opens`() {
         val seat = FakeSeat(quietBoard(), null)
         board(seat).use { d ->
             d.settle(5)
             val before = d.regions()
-            assertNull(d.registry[box], "no box on an empty stack")
+            val empty = assertNotNull(d.registry[box], "up on an empty stack too: it no longer pops up with the first spell")
+            assertTrue("empty" in d.text.all())
             seat.board.value = sampleBoard()
             d.settle(5)
-            assertNotNull(d.registry[box], "the box appears with the stack")
+            val full = assertNotNull(d.registry[box])
+            assertEquals(empty.topLeft, full.topLeft, "it grows from where it stood")
             assertEquals(before, d.regions(), "the board did not move")
             d.savePng(File(pngDir, "stack-box.png"))
             d.key(Key.S)
@@ -72,7 +73,7 @@ class StackBoxTest {
             assertNotNull(d.registry[box], "S opens it again")
             seat.board.value = quietBoard()
             d.settle(5)
-            assertNull(d.registry[box], "and it goes when the stack empties")
+            assertEquals(empty, d.registry[box], "and it shrinks back when the stack empties")
             assertEquals(before, d.regions())
         }
     }
@@ -93,66 +94,35 @@ class StackBoxTest {
     }
 
     @Test
-    fun `a legal target under the box moves it across the midline, and back when the prompt is gone`() {
-        val seat = FakeSeat(crowded(), null)
-        board(seat).use { d ->
+    fun `a target under the box leaves it where it is, and is clicked through it`() {
+        val seat = FakeSeat(crowded().copy(stack = emptyList()), null)
+        // Where a far creature is, and how big a cell: then the box is put over that creature, as a viewer might leave it.
+        val (target, layout) = board(seat).use { d ->
             d.settle(5)
-            val covered = (60..66).firstOrNull { id -> d.registry[ClickTarget.Card(id)]!!.overlaps(d.registry[box]!!) }
-            assertNotNull(covered, "one of the far creatures is under the box where it floats by default")
+            val handle = d.registry[ClickTarget.Control("region:stack-box-handle")]!!
+            val cellW = handle.width / STACK_BOX_COLS
+            val goblin = d.registry[ClickTarget.Card(63)]!!
+            63 to BoardLayout(stackCol = ((goblin.center.x - 4 * cellW) / cellW).toInt(), stackRow = (goblin.top / handle.height).toInt() + 2)
+        }
+        board(seat, layout = layout).use { d ->
+            d.settle(5)
             val home = d.registry[box]!!
-            seat.prompt.value = InputPrompt(5, "Choose a target", InputKind.TARGET, "InputSelectTargets", 0, "", "Cancel", false, true, setOf(covered), emptySet())
+            val card = d.registry[ClickTarget.Card(target)]!!
+            assertTrue(card.overlaps(home), "the box lies over the creature")
+            seat.prompt.value = InputPrompt(5, "Choose a target", InputKind.TARGET, "InputSelectTargets", 0, "", "Cancel", false, true, setOf(target), emptySet())
             d.settle(6)
-            val moved = assertNotNull(d.registry[box], "moved, not folded: there is room across the midline")
-            assertFalse(moved.overlaps(d.registry[ClickTarget.Card(covered)]!!), "the target is uncovered")
-            d.savePng(File(pngDir, "stack-box-moved.png"))
-            assertTrue(d.click(ClickTarget.Card(covered)), "and clickable")
-            assertEquals(listOf(SeatAction.ClickCard(covered)), seat.answers.map { it.second })
-            seat.prompt.value = null
-            d.settle(6)
-            assertEquals(home, d.registry[box], "restored afterwards")
+            assertEquals(home, d.registry[box], "it stays where it was: a box that moved by itself was one nobody could find")
+            d.savePng(File(pngDir, "stack-box-over-target.png"))
+            // Under the box's last row (its border): nothing of the box takes the click there.
+            val at = androidx.compose.ui.geometry.Offset(card.center.x, home.bottom - 2f)
+            assertTrue(card.contains(at), "a point of the creature under the box's border: $card, $home")
+            d.clickAt(at)
+            assertEquals(listOf(SeatAction.ClickCard(target)), seat.answers.map { it.second })
         }
     }
 
     @Test
-    fun `a box folded over the prompt's cards opens again on the bar or S, for that prompt`() {
-        // Creatures across both halves, every one a legal target: no place for the box is clear.
-        val b = sampleBoard().let { b ->
-            b.copy(players = b.players.map { p ->
-                val base = if (p.isSeat) 70 else 60
-                p.copy(battlefield = p.battlefield + (0 until 9).map { card(base + it, "Goblin ${base + it}", creature = true, cost = "{R}") })
-            })
-        }
-        val seat = FakeSeat(b, null)
-        board(seat).use { d ->
-            d.settle(5)
-            val all = b.players.flatMap { p -> p.battlefield.map { it.id } }.toSet()
-            seat.prompt.value = InputPrompt(5, "Choose a target", InputKind.TARGET, "InputSelectTargets", 0, "", "Cancel", false, true, all, emptySet())
-            d.settle(6)
-            assertNull(d.registry[box], "folded by itself: it would cover a target wherever it went")
-            assertTrue("open stack" in d.text.all(), "and S says it opens it")
-            assertTrue(d.click(bar))
-            d.settle(4)
-            assertNotNull(d.registry[box], "the bar opens it, over the cards, for this prompt")
-            d.key(Key.S)
-            assertNull(d.registry[box], "S folds it")
-            d.key(Key.S)
-            assertNotNull(d.registry[box], "and S opens it again")
-            seat.prompt.value = InputPrompt(6, "Choose another target", InputKind.TARGET, "InputSelectTargets", 0, "", "Cancel", false, true, all, emptySet())
-            d.settle(6)
-            assertNull(d.registry[box], "a new prompt folds it by itself again")
-        }
-    }
-
-    @Test
-    fun `the placement rule - where it is, else across the midline, else folded`() {
-        val mid = 500f
-        val wanted = Rect(100f, 450f, 400f, 550f)
-        val above = Rect(100f, 350f, 400f, 490f)
-        val below = Rect(100f, 510f, 400f, 650f)
-        assertEquals(StackPlacement.AS_SET, placeStackBox(wanted, above, below, mid, listOf(Rect(500f, 0f, 600f, 100f))))
-        assertEquals(StackPlacement.ABOVE_MIDLINE, placeStackBox(wanted, above, below, mid, listOf(Rect(150f, 540f, 200f, 600f))))
-        assertEquals(StackPlacement.BELOW_MIDLINE, placeStackBox(Rect(100f, 300f, 400f, 480f), above, below, mid, listOf(Rect(150f, 400f, 200f, 470f))))
-        assertEquals(StackPlacement.FOLDED, placeStackBox(wanted, above, below, mid, listOf(Rect(150f, 380f, 200f, 620f))))
+    fun `clampCells keeps a box inside the window`() {
         assertEquals(0, clampCells(-5, 10, 100)); assertEquals(90, clampCells(95, 10, 100)); assertEquals(0, clampCells(3, 200, 100))
     }
 

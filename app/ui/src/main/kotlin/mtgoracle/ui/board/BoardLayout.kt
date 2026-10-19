@@ -1,7 +1,5 @@
 package mtgoracle.ui.board
 
-import androidx.compose.ui.geometry.Rect
-
 /**
  * The viewer's own arrangement of the board — where they dragged the stack
  * box, whether they folded it — which the app persists. The board's
@@ -45,21 +43,4 @@ fun BoardLayout.clampedTo(totalCols: Int): BoardLayout {
     val side = sideCols.coerceIn(MIN_SIDE_COLS, maxOf(MIN_SIDE_COLS, totalCols - zone - MIN_FIELD_COLS))
     val zoneFit = zone.coerceAtMost(maxOf(MIN_ZONE_COLS, totalCols - side - MIN_FIELD_COLS))
     return copy(zoneCols = zoneFit, sideCols = side)
-}
-
-/** Where the stack box goes for the current prompt. */
-enum class StackPlacement { AS_SET, ABOVE_MIDLINE, BELOW_MIDLINE, FOLDED }
-
-/**
- * The stack box never hides something you must click: where the viewer put
- * it, unless that covers one of [legal] (the prompt's cards); then the other
- * side of the midline, then the near side; failing both, folded to its bar
- * on the midline, which covers no card.
- */
-fun placeStackBox(wanted: Rect, above: Rect, below: Rect, midlineY: Float, legal: List<Rect>): StackPlacement {
-    fun clear(r: Rect) = legal.none { it.overlaps(r) }
-    if (clear(wanted)) return StackPlacement.AS_SET
-    val order = if (wanted.center.y <= midlineY) listOf(StackPlacement.BELOW_MIDLINE to below, StackPlacement.ABOVE_MIDLINE to above)
-        else listOf(StackPlacement.ABOVE_MIDLINE to above, StackPlacement.BELOW_MIDLINE to below)
-    return order.firstOrNull { clear(it.second) }?.first ?: StackPlacement.FOLDED
 }
