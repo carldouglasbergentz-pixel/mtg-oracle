@@ -8,8 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import mtgoracle.core.model.ChoicePrompt
@@ -40,7 +44,8 @@ private const val PER_ROW = 4
  * prompt pane only listed their names, and one click closed them for good.
  * The cards in large frames, what Forge said of them, and OK (Enter), which
  * answers the reveal as the prompt pane's does. A hovered card goes to the
- * zoom pane; the log keeps a line of what was shown.
+ * zoom pane; the log keeps a line of what was shown. Dragged by its top edge,
+ * as the stack box is, to a place the next reveal opens at.
  */
 /** The panel's width in cells: four large frames a row, or fewer cards' worth, and never under 48. */
 internal fun revealPanelCols(prompt: ChoicePrompt): Int = maxOf(48, minOf(prompt.options.count { it.card != null }, PER_ROW) * (FrameSize.cols(FrameTier.LARGE) + 1) + 3)
@@ -55,16 +60,25 @@ internal fun revealPanelRows(prompt: ChoicePrompt): Int {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RevealPanel(prompt: ChoicePrompt, onClick: (ClickTarget) -> Unit, onHover: (CardFace) -> Unit, modifier: Modifier = Modifier) {
+internal fun RevealPanel(
+    prompt: ChoicePrompt, onClick: (ClickTarget) -> Unit, onHover: (CardFace) -> Unit,
+    onDrag: (Offset) -> Unit = {}, onDragEnd: () -> Unit = {}, modifier: Modifier = Modifier,
+) {
     val cards = prompt.options.mapNotNull { it.card }
     val cols = revealPanelCols(prompt)
     val cells = LocalCells.current
     val pad = with(LocalDensity.current) { cells.width.toDp() }
     Box(modifier.cells(cols, revealPanelRows(prompt)).chromeShape().background(Palette.background)
-        .boxBorder("shown to you", border = Border.DOUBLE, color = Palette.accent)
+        .boxBorder("shown to you", right = "drag", border = Border.DOUBLE, color = Palette.accent)
         // A click on the panel is the panel's: it does not fall through to the board under it.
         .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } }
         .region("reveal")) {
+        // The top edge is the handle. The gesture outlives the recompositions it causes, so it reads the latest callbacks.
+        val drag by rememberUpdatedState(onDrag)
+        val dragEnd by rememberUpdatedState(onDragEnd)
+        Box(Modifier.cells(cols, 1).region("reveal-handle").pointerInput(Unit) {
+            detectDragGestures(onDragEnd = { dragEnd() }, onDragCancel = { dragEnd() }) { change, amount -> change.consume(); drag(amount) }
+        })
         Column(Modifier.padding(start = pad, top = with(LocalDensity.current) { cells.height.toDp() }, end = pad)) {
             wrap(prompt.message, cols - 2).forEach { GridText(fit(it, cols - 2), bold = true) }
             GridText("")

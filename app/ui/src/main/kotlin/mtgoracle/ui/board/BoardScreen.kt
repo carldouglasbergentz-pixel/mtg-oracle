@@ -417,19 +417,39 @@ fun BoardScreen(
             // A panel over the table, where it covers no card if it can: at whole cells, so nothing is left peeking
             // a pixel past its edge; the middle of the window while there is no table.
             @Composable
+            fun overTablePlace(key: Any?, cols: Int, rows: Int): Pair<Int, Int> = remember(key, cols, rows, settledAfter(key)) {
+                val middle = panes.zoneCols + (leftCols - panes.zoneCols - cols) / 2 to cells.rows(table.top) + (cells.rows(table.height) - rows) / 2
+                placeFloating(cols, rows, cells, listOf(middle), tableCols(panes.zoneCols, leftCols, cols), tableRows(table, cells, rows, totalRows),
+                    listOf(stackBoxRects(registry) + tableCards(registry, table)))
+            }
+            @Composable
             fun overTable(key: Any?, cols: Int, rows: Int): Modifier {
                 if (table == Rect.Zero) return Modifier.align(Alignment.Center)
-                val (c, r) = remember(key, cols, rows, settledAfter(key)) {
-                    val middle = panes.zoneCols + (leftCols - panes.zoneCols - cols) / 2 to cells.rows(table.top) + (cells.rows(table.height) - rows) / 2
-                    placeFloating(cols, rows, cells, listOf(middle), tableCols(panes.zoneCols, leftCols, cols), tableRows(table, cells, rows, totalRows),
-                        listOf(stackBoxRects(registry) + tableCards(registry, table)))
-                }
+                val (c, r) = overTablePlace(key, cols, rows)
                 return Modifier.offset { IntOffset((c * cells.width).roundToInt(), (r * cells.height).roundToInt()) }
             }
-            // Cards shown to you, drawn over the table until you have seen them.
+            // Cards shown to you, drawn over the table until you have seen them: where the viewer last left the panel,
+            // else where it covers no card. A panel that opened somewhere new each time had to be looked for.
             prompt?.takeIf { it.revealPanel() && !showResult && !menuOpen }?.let { p ->
                 p as ChoicePrompt
-                RevealPanel(p, onClick, onHover = { face -> zoom = face }, modifier = overTable(p.id, revealPanelCols(p), revealPanelRows(p)))
+                val cols = revealPanelCols(p)
+                val rows = revealPanelRows(p)
+                var drag by remember { mutableStateOf(Offset.Zero) }
+                val opening = if (table == Rect.Zero) null else overTablePlace(p.id, cols, rows)
+                val saved = arrangement.revealCol?.let { c -> arrangement.revealRow?.let { r -> c to r } }
+                val place = (saved ?: opening)?.let { (c, r) -> clampCells(c, cols, totalCols) to clampCells(r, rows, totalRows) }
+                RevealPanel(p, onClick, onHover = { face -> zoom = face },
+                    onDrag = { drag += it },
+                    onDragEnd = {
+                        place?.let { (c, r) ->
+                            val col = clampCells(((c * cells.width + drag.x) / cells.width).roundToInt(), cols, totalCols)
+                            val row = clampCells(((r * cells.height + drag.y) / cells.height).roundToInt(), rows, totalRows)
+                            arrange(arrangement.copy(revealCol = col, revealRow = row))
+                        }
+                        drag = Offset.Zero
+                    },
+                    modifier = if (place == null) Modifier.align(Alignment.Center)
+                        else Modifier.offset { IntOffset((place.first * cells.width + drag.x).roundToInt(), (place.second * cells.height + drag.y).roundToInt()) })
             }
             // A pick, a division, a number, an order or a yes-or-no: in a box over the table, by what it is about.
             prompt?.takeIf { it.boxed() && b != null && table != Rect.Zero && !showResult && !menuOpen }?.let { p ->
