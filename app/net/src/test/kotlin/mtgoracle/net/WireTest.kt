@@ -55,7 +55,7 @@ class WireTest {
         players = listOf(
             PlayerState(1, "Alice", 18, isAi = false, isSeat = true, hasPriority = true, hasLost = false, handCount = 2,
                 hand = listOf(card(10, "Goblin Piker"), card(11, "Mountain")), libraryCount = 50, battlefield = listOf(card(12, "Raging Goblin")),
-                graveyard = listOf(card(13, "Shock")), exile = emptyList(), manaPool = "R2", manaEmpties = false, poison = 1,
+                graveyard = listOf(card(13, "Shock")), exile = emptyList(), manaPool = "R2", manaEmpties = false, poison = 1, counters = mapOf("energy" to 3),
                 command = listOf(card(14, "Jori En, Ruin Diver")), emblems = listOf(card(15, "Emblem"))),
             PlayerState(2, "Bob", 20, isAi = false, isSeat = false, hasPriority = false, hasLost = false, handCount = 1,
                 hand = listOf(card(900, "", hidden = true)), libraryCount = 52, battlefield = emptyList(), graveyard = emptyList(),

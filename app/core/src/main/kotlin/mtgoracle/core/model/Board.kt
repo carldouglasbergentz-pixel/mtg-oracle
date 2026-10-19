@@ -84,6 +84,8 @@ data class PlayerState(
     /** The seat's own: the pool empties when this step ends (false for mana that stays, as with Upwelling). */
     val manaEmpties: Boolean = true,
     val poison: Int = 0,
+    /** The player's other counters by Forge's name in lower case (`energy`, `experience`, `rad`, `ticket`), none at 0; poison is [poison]. */
+    val counters: Map<String, Int> = emptyMap(),
     /** The command zone but its emblems: commanders, and Forge's other effects kept there. */
     val command: List<CardState> = emptyList(),
     /** Emblems: permanent effects nothing can touch, given a place of their own on the board. */

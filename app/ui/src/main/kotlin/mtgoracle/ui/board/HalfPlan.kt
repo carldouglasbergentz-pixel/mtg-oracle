@@ -73,8 +73,9 @@ const val MAX_COMMAND_ROWS = 2
  * fills it, and the zones below don't move ([handLine]: whether the column
  * has the hand's line, which it hasn't where the hand pane shows the hand).
  */
-fun planZoneColumn(rows: Int, graveyard: Int, exile: Int, ladderWanted: Boolean, handLine: Boolean = true, command: Int = 0): ZoneColumnPlan {
+fun planZoneColumn(rows: Int, graveyard: Int, exile: Int, ladderWanted: Boolean, handLine: Boolean = true, command: Int = 0, counterLine: Boolean = false): ZoneColumnPlan {
     var left = rows - ZONE_FIXED_ROWS + (if (handLine) 0 else 1) - 1 - 1 - 1 // one line each, at least: ladder, graveyard, exile
+    if (counterLine) left -= 1 // the player's counters, under the pool
     var ladder = 1
     if (ladderWanted && left >= LADDER_FULL - 1) { ladder = LADDER_FULL; left -= LADDER_FULL - 1 }
     // [command]: the rows its list keeps, 0 without the zone; its header and list come before the piles' extra lines.

@@ -20,7 +20,7 @@ import mtgoracle.core.play.Winner
  * The protocol's version. Host and guest must speak exactly the same one, so
  * any change to a message, or to a type it carries, raises it.
  */
-const val PROTOCOL_VERSION = 2
+const val PROTOCOL_VERSION = 3 // 3: PlayerState.counters
 
 /** What the host sends a remote seat: the seat's [mtgoracle.core.model.GameSeat] flows, as they change. */
 @Serializable

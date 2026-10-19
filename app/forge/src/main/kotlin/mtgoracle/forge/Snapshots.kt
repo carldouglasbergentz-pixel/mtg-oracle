@@ -158,6 +158,9 @@ internal class Snapshots(private val cardViews: MutableMap<Int, CardView>, priva
             emblems = cards(p, ZoneType.Command).filter { it.isEmblem }.map { if (sees(it)) card(it) else CardState.back(stand(), it.isFaceDown) },
             manaPool = manaPool(p),
             poison = p.counters?.entrySet()?.firstOrNull { it.element.name.equals("poison", ignoreCase = true) }?.count ?: 0,
+            // Energy and the rest were dropped here, so the board had no {E} to show (the user, 2026-10-19).
+            counters = p.counters?.entrySet().orEmpty().filter { !it.element.name.equals("poison", ignoreCase = true) && it.count > 0 }
+                .associate { it.element.name.lowercase() to it.count },
         )
     }
 

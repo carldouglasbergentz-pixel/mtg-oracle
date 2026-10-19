@@ -511,8 +511,11 @@ private fun ZoneColumn(player: PlayerState, board: BoardState, far: Boolean, sto
             // The command zone's rows, once it has held a card this game: casting the commander moves no line.
             val commandSeen = remember(player.id) { intArrayOf(0) }
             commandSeen[0] = maxOf(commandSeen[0], minOf(player.command.size, MAX_COMMAND_ROWS))
+            // The counters' line likewise, from the first energy on: spending the last moves nothing.
+            val countersSeen = remember(player.id) { booleanArrayOf(false) }
+            if (player.counters.isNotEmpty()) countersSeen[0] = true
             val plan = planZoneColumn(LocalCells.current.rows(constraints.maxHeight.toFloat()), player.graveyard.size,
-                player.exile.size, ladderWanted = ladderRoom, handLine = handLine, command = commandSeen[0])
+                player.exile.size, ladderWanted = ladderRoom, handLine = handLine, command = commandSeen[0], counterLine = countersSeen[0])
             // Shorter than even the minimum: it scrolls, anchored at the prompt's side, so life and stops stay in view.
             Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = far).heightIn(min = viewport), verticalArrangement = Arrangement.SpaceBetween) {
                 // At the player's edge: library (outermost), graveyard, exile, and the command zone when the game has one.
@@ -527,7 +530,7 @@ private fun ZoneColumn(player: PlayerState, board: BoardState, far: Boolean, sto
                 val self = listOfNotNull<@Composable () -> Unit>(
                     if (handLine) ({ HandCount(player, inner, looks) }) else null,
                     { StopLadder(!far, stops, board, inner, looks.onClick, plan.ladderRows) },
-                    { LifeBlock(player, board, inner, looks) },
+                    { LifeBlock(player, board, inner, looks, counterLine = countersSeen[0]) },
                 )
                 if (far) {
                     Column { zones.forEach { it() } }
@@ -545,10 +548,11 @@ private fun ZoneColumn(player: PlayerState, board: BoardState, far: Boolean, sto
  * The life total, two rows high, and the player's to click (a target, an
  * attack) — the name is the column's title. Beside it: `life`, poison, and
  * `◄ target` while a stack item targets the player, else `> active` on the
- * active player's turn. Then the mana pool.
+ * active player's turn. Then the mana pool, and with [counterLine] the
+ * player's other counters (`energy 3 · experience 1`).
  */
 @Composable
-private fun LifeBlock(player: PlayerState, board: BoardState, inner: Int, looks: Looks) {
+private fun LifeBlock(player: PlayerState, board: BoardState, inner: Int, looks: Looks, counterLine: Boolean = false) {
     val targeting = BoardRef.Player(player.id) in looks.highlighted || (looks.prompt as? InputPrompt)?.kind == InputKind.TARGET
     val targeted = BoardRef.Player(player.id) in looks.targeted
     Row(Modifier.cells(inner, 2).clickTarget(ClickTarget.Player(player.id), looks.onClick).background(if (targeting) Palette.accent else Color.Unspecified)) {
@@ -565,7 +569,13 @@ private fun LifeBlock(player: PlayerState, board: BoardState, inner: Int, looks:
         }
     }
     ManaPoolLine(player, inner, looks)
+    if (counterLine) GridText(fit(countersText(player.counters), inner), color = Palette.accent)
 }
+
+/** A player's counters as the zone column says them, energy first: `energy 3 · experience 1`, or `counters —` with none left. */
+fun countersText(counters: Map<String, Int>): String =
+    if (counters.isEmpty()) "counters —"
+    else counters.entries.sortedWith(compareBy({ it.key != "energy" }, { it.key })).joinToString(" · ") { (name, n) -> "$name $n" }
 
 /** "W2 U1" (the snapshot's form) as colour letter and amount, in WUBRG then C order. */
 fun poolParts(pool: String): List<Pair<Char, Int>> = pool.split(' ').filter { it.length >= 2 }
