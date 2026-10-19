@@ -72,6 +72,35 @@ class ZonePanelTest {
     }
 
     @Test
+    fun `open panels stay open on the next board, and a command panel waits for a game with a command zone`() {
+        var saved = BoardLayout()
+        val board = sampleBoard()
+        OffscreenDriver(1800, 1200) {
+            CompositionLocalProvider(LocalArt provides art) { BoardScreen(FakeSeat(board, null), "MTG Oracle", CardMode.ART, onLayoutChange = { saved = it }) }
+        }.use { d ->
+            d.settle(5)
+            assertTrue(d.click(ClickTarget.Control("zone-panel:near-graveyard")))
+            assertTrue(d.click(ClickTarget.Control("zone-panel:far-exile")))
+            d.settle(3)
+        }
+        assertEquals(listOf("near-graveyard", "far-exile"), saved.openPanels, "kept for the app to save")
+        // A command panel left open from a Commander game, and a game without a command zone.
+        val layout = saved.copy(openPanels = saved.openPanels + "near-command")
+        OffscreenDriver(1800, 1200) {
+            CompositionLocalProvider(LocalArt provides art) { BoardScreen(FakeSeat(board, null), "MTG Oracle", CardMode.ART, layout = layout) }
+        }.use { d ->
+            d.settle(6)
+            val graveyard = assertNotNull(d.registry[ClickTarget.Control("region:zone-panel-near-graveyard")], "open again on a new board")
+            assertNotNull(d.registry[ClickTarget.Control("region:zone-panel-far-exile")])
+            assertNull(d.registry[ClickTarget.Control("region:zone-panel-near-command")], "no command panel in a game without the zone")
+            for (card in board.players.flatMap { it.battlefield }) {
+                val at = d.registry[ClickTarget.Card(card.id)] ?: continue
+                assertTrue(!at.overlaps(graveyard), "reopened where it covers no card: ${card.name}")
+            }
+        }
+    }
+
+    @Test
     fun `the command zone is a panel of its own, not part of exile, and keeps its line once the commander is cast`() {
         val narset = card(300, "Narset, Enlightened Master", creature = true, cost = "{3}{U}{R}{W}")
         val board = sampleBoard().let { b -> b.copy(players = b.players.map { if (it.isSeat) it.copy(command = listOf(narset)) else it }) }

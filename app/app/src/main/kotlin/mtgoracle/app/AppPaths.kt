@@ -103,6 +103,7 @@ class Settings(private val file: File) {
                     val (c, r) = props.getProperty(k).split(',').map { it.trim().toIntOrNull() }.let { it.getOrNull(0) to it.getOrNull(1) }
                     if (c == null || r == null) null else k.removePrefix("zonePanel.") to (c to r)
                 }.toMap(),
+                openPanels = props.getProperty("zonePanels.open")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty(),
                 revealCol = props.getProperty("reveal.col")?.toIntOrNull(),
                 revealRow = props.getProperty("reveal.row")?.toIntOrNull(),
             )
@@ -113,6 +114,7 @@ class Settings(private val file: File) {
             put("pane.zoneCols", value.zoneCols); put("pane.sideCols", value.sideCols); put("board.rotateTapped", value.rotateTapped)
             put("board.logSteps", value.logSteps)
             put("reveal.col", value.revealCol); put("reveal.row", value.revealRow)
+            put("zonePanels.open", value.openPanels.takeIf { it.isNotEmpty() }?.joinToString(","))
             props.stringPropertyNames().filter { it.startsWith("zonePanel.") }.forEach { props.remove(it) }
             value.panels.forEach { (id, at) -> put("zonePanel.$id", "${at.first},${at.second}") }
             save()

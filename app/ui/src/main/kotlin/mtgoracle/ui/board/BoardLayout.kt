@@ -21,6 +21,11 @@ data class BoardLayout(
     val logSteps: Boolean = true,
     /** Where each graveyard and exile panel was dragged, in cells from the window's corner, by ZonePanelKey.id; absent: beside its zone column. */
     val panels: Map<String, Pair<Int, Int>> = emptyMap(),
+    /**
+     * The zone panels left open, by ZonePanelKey.id, the last opened last (drawn on top): opened again on the next
+     * board, where they had to be reopened every game (the user, 2026-10-19).
+     */
+    val openPanels: List<String> = emptyList(),
     /** Top-left of the "shown to you" panel where it was dragged, in cells; null: mid-table, where it covers no card. */
     val revealCol: Int? = null,
     val revealRow: Int? = null,

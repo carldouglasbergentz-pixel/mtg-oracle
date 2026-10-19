@@ -157,9 +157,12 @@ fun BoardScreen(
         out.command?.let { seat?.command(it) }
     }
     var menuOpen by remember { mutableStateOf(false) }
-    // The graveyard and exile panels popped out over the table (ZonePanel), opened by their zone column's header.
-    var openPanels by remember { mutableStateOf(listOf<ZonePanelKey>()) }
+    // The graveyard, exile and command panels popped out over the table (ZonePanel), opened by their zone column's
+    // header; which are open is the viewer's arrangement, kept from one board to the next.
     val panelKeys = listOf(false, true).flatMap { far -> PileZone.entries.map { ZonePanelKey(far, it) } }
+    // Read when called, not when composed: a click handler may outlive the composition that made it.
+    fun openPanels() = arrangement.openPanels.mapNotNull { id -> panelKeys.firstOrNull { it.id == id } }
+    fun setOpen(keys: List<ZonePanelKey>) = arrange(arrangement.copy(openPanels = keys.map { it.id }))
     // A folded stop ladder opened over the table (LadderBox): whose turn it is for, or null when closed.
     var openLadder by remember { mutableStateOf<Boolean?>(null) }
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
@@ -171,8 +174,8 @@ fun BoardScreen(
             target == LADDER_CLOSE -> openLadder = null
             target == ClickTarget.Control("stack-bar") -> openStack()
             // The last opened is drawn on top.
-            panelKeys.any { it.toggle == target } -> panelKeys.first { it.toggle == target }.let { k -> openPanels = if (k in openPanels) openPanels - k else openPanels + k }
-            panelKeys.any { it.close == target } -> openPanels = openPanels - panelKeys.first { it.close == target }
+            panelKeys.any { it.toggle == target } -> panelKeys.first { it.toggle == target }.let { k -> setOpen(openPanels().let { open -> if (k in open) open - k else open + k }) }
+            panelKeys.any { it.close == target } -> setOpen(openPanels() - panelKeys.first { it.close == target })
             target == MatchTargets.OPEN_MENU -> menuOpen = matchControls != null
             target == MatchTargets.CANCEL -> menuOpen = false
             target == MatchTargets.CONCEDE_GAME -> { menuOpen = false; matchControls?.onConcedeGame?.invoke() }
@@ -405,8 +408,11 @@ fun BoardScreen(
                 StackLayer(b, sides.first.id, prompt, mode, cells, arrangement, ::arrange, midline, header, table, leftCols, totalCols, totalRows, onClick, onHover,
                     barEnd = leftCols - headerEndCols(title))
             }
+            // A command panel kept open from a Commander game waits, unseen, for a game with a command zone.
+            val commandGame = remember { booleanArrayOf(false) }
+            if (b?.players?.any { it.command.isNotEmpty() } == true) commandGame[0] = true
             if (b != null && sides != null && table != Rect.Zero && prompt !is SideboardPrompt) {
-                for (key in openPanels) {
+                for (key in openPanels().filter { it.zone != PileZone.COMMAND || commandGame[0] }) {
                     ZonePanelLayer(key, if (key.far) sides.first else sides.second, looks, cells, registry, arrangement, ::arrange, midline, table, panes.zoneCols, leftCols, totalCols, totalRows)
                 }
             }
@@ -538,7 +544,8 @@ private fun ZonePanelLayer(
     val rows = zonePanelRows(count, looks.mode, maxRows = maxOf(5, cells.rows(half)))
     // Not placed by the viewer: where it covers no card, tried along the table's sides (the graveyard from the left,
     // exile from the right, so two open panels part), the player's edge before the midline. Settled when it opens.
-    val opening = remember(key) {
+    // Worked out again a frame after it opens: one kept open from the last game opens before the cards have places.
+    val opening = remember(key, settledAfter(key)) {
         val edge = if (key.far) cells.rows(table.top) else cells.rows(table.bottom) - rows
         val mid = if (key.far) cells.rows(midline.top) - rows else cells.rows(midline.bottom)
         val sides = listOf(zoneCols + 1, leftCols - cols - 1).let { if (key.zone == PileZone.GRAVEYARD) it else it.reversed() }

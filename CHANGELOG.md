@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Graveyard, exile and command panels left open stay open**, on the next board and after a restart (`settings.properties`: `zonePanels.open`), where they had to be opened again every game. A command panel kept from a Commander game waits for a game with a command zone. `ZonePanelTest`.
+
 ## [0.7.5] - 2026-10-19
 
 A weekend's play, gone through: no more `SQLITE_BUSY` while the daily sync runs, the stack box up all game and where you put it (narrow when empty), the reveal panel where you left it, the command zone and the board's effects (The Monarch, The Initiative) each in a place of their own, energy shown, larger creatures where a half has room, lands that keep their places, a hand of any size that scrolls with the wheel, and the prompt's buttons on a grid. From 0.7.4, `update` installs it. Network play needs this version on both sides (protocol 3).

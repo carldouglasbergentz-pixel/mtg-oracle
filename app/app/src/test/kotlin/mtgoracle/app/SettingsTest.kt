@@ -41,7 +41,8 @@ class SettingsTest {
     @Test
     fun `the board's arrangement - stack box, fold, pane widths, zone panels, reveal panel - survives a restart`() {
         val layout = BoardLayout(stackCol = 12, stackRow = 30, stackCollapsed = true, zoneCols = 36, sideCols = 58, rotateTapped = false,
-            panels = mapOf("near-graveyard" to (40 to 20), "far-exile" to (3 to 5), "near-command" to (60 to 8)), revealCol = 70, revealRow = 14)
+            panels = mapOf("near-graveyard" to (40 to 20), "far-exile" to (3 to 5), "near-command" to (60 to 8)), revealCol = 70, revealRow = 14,
+            openPanels = listOf("near-graveyard", "far-exile", "near-command"))
         Settings(paths.settings).boardLayout = layout
         assertEquals(layout, Settings(paths.settings).boardLayout)
         // A panel no longer in the layout leaves no key behind in the file.
