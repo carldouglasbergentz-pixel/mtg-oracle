@@ -58,26 +58,31 @@ data class HalfPlan(
  * Nothing is ever drawn over anything: a column shorter than even the
  * minimum scrolls instead.
  */
-data class ZoneColumnPlan(val ladderRows: Int, val graveyardRows: Int, val exileRows: Int, val spare: Int)
+data class ZoneColumnPlan(val ladderRows: Int, val graveyardRows: Int, val exileRows: Int, val spare: Int, val commandRows: Int = 0)
 
 const val LADDER_FULL = 7
 /** Library, the graveyard and exile headers, the hand line (revealed cards on it too), the life block (two rows) with its pool. */
 const val ZONE_FIXED_ROWS = 1 + 1 + 1 + 1 + 3
 const val MAX_GRAVEYARD_ROWS = 12
 const val MAX_EXILE_ROWS = 6
+/** The most rows the command zone's list takes: a commander and its partner. */
+const val MAX_COMMAND_ROWS = 2
 
 /**
  * An empty graveyard or exile keeps its one row: a card that enters mid-turn
  * fills it, and the zones below don't move ([handLine]: whether the column
  * has the hand's line, which it hasn't where the hand pane shows the hand).
  */
-fun planZoneColumn(rows: Int, graveyard: Int, exile: Int, ladderWanted: Boolean, handLine: Boolean = true): ZoneColumnPlan {
+fun planZoneColumn(rows: Int, graveyard: Int, exile: Int, ladderWanted: Boolean, handLine: Boolean = true, command: Int = 0): ZoneColumnPlan {
     var left = rows - ZONE_FIXED_ROWS + (if (handLine) 0 else 1) - 1 - 1 - 1 // one line each, at least: ladder, graveyard, exile
     var ladder = 1
     if (ladderWanted && left >= LADDER_FULL - 1) { ladder = LADDER_FULL; left -= LADDER_FULL - 1 }
+    // [command]: the rows its list keeps, 0 without the zone; its header and list come before the piles' extra lines.
+    val c = minOf(command, MAX_COMMAND_ROWS)
+    if (c > 0) left -= 1 + c
     val g = 1 + maxOf(0, minOf(left, minOf(graveyard, MAX_GRAVEYARD_ROWS) - 1)).also { left -= it }
     val e = 1 + maxOf(0, minOf(left, minOf(exile, MAX_EXILE_ROWS) - 1)).also { left -= it }
-    return ZoneColumnPlan(ladder, g, e, maxOf(0, left))
+    return ZoneColumnPlan(ladder, g, e, maxOf(0, left), c)
 }
 
 /** Whether a zone column of [rows] inner rows has room for the whole stop ladder. */

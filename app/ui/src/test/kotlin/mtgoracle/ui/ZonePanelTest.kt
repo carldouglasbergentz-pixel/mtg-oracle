@@ -70,4 +70,34 @@ class ZonePanelTest {
             d.savePng(File(pngDir, "zone-panel-their-exile.png"))
         }
     }
+
+    @Test
+    fun `the command zone is a panel of its own, not part of exile, and keeps its line once the commander is cast`() {
+        val narset = card(300, "Narset, Enlightened Master", creature = true, cost = "{3}{U}{R}{W}")
+        val board = sampleBoard().let { b -> b.copy(players = b.players.map { if (it.isSeat) it.copy(command = listOf(narset)) else it }) }
+        val me = board.players.first { it.isSeat }
+        val seat = FakeSeat(board, null)
+        OffscreenDriver(1800, 1200) {
+            CompositionLocalProvider(LocalArt provides art) { BoardScreen(seat, "MTG Oracle", CardMode.ART) }
+        }.use { d ->
+            d.settle(5)
+            val text = d.text.all()
+            assertTrue("command 1" in text && "exile ${me.exile.size} ▸" in text, "its own line, exile counted alone:\n$text")
+            assertTrue(d.click(ClickTarget.Control("zone-panel:near-command")), "its header opens it")
+            d.settle(3)
+            val panel = assertNotNull(d.registry[ClickTarget.Control("region:zone-panel-near-command")])
+            assertTrue(d.registry.targets.filterIsInstance<ClickTarget.Card>().filter { it.id == narset.id }.mapNotNull { d.registry[it] }.any { panel.contains(it.center) })
+            assertTrue(d.click(ClickTarget.Control("zone-panel:near-exile")))
+            d.settle(3)
+            val exile = assertNotNull(d.registry[ClickTarget.Control("region:zone-panel-near-exile")])
+            assertTrue(!exile.overlaps(panel), "the two panels open apart: $exile, $panel")
+            assertTrue(d.registry.targets.filterIsInstance<ClickTarget.Card>().filter { it.id == narset.id }.mapNotNull { d.registry[it] }.none { exile.contains(it.center) }, "the commander is not in exile")
+            d.savePng(File(pngDir, "zone-panel-command.png"))
+            val header = d.registry[ClickTarget.Control("region:zone-header-near-exile")]
+            seat.board.value = board.copy(players = board.players.map { if (it.isSeat) it.copy(command = emptyList()) else it })
+            d.settle(4)
+            assertTrue("command 0" in d.text.all(), "the line stays, empty")
+            assertEquals(header, d.registry[ClickTarget.Control("region:zone-header-near-exile")], "and nothing in the column moved")
+        }
+    }
 }

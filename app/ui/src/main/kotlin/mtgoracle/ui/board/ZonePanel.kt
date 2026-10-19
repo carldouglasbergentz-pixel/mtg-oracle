@@ -33,8 +33,12 @@ import mtgoracle.ui.kit.region
 import mtgoracle.ui.theme.LocalCells
 import mtgoracle.ui.theme.Palette
 
-/** A zone a floating panel shows: a player's graveyard, or their exile (with the command zone, as the zone column lists it). */
-enum class PileZone(val word: String) { GRAVEYARD("graveyard"), EXILE("exile") }
+/**
+ * A zone a floating panel shows: a player's graveyard, their exile, or their
+ * command zone, a panel of its own so a commander is never one more card in
+ * exile (the user, 2026-10-19).
+ */
+enum class PileZone(val word: String) { GRAVEYARD("graveyard"), EXILE("exile"), COMMAND("command") }
 
 /** Which panel: the side of the table it belongs to, and the zone. */
 data class ZonePanelKey(val far: Boolean, val zone: PileZone) {
@@ -44,10 +48,11 @@ data class ZonePanelKey(val far: Boolean, val zone: PileZone) {
     val close: ClickTarget get() = ClickTarget.Control("zone-panel-close:$id")
 }
 
-/** A zone's cards as its zone column lists them: the graveyard's top card first; the command zone, then exile. */
+/** A zone's cards as its zone column lists them: the graveyard's top card first. */
 fun panelCards(player: PlayerState, zone: PileZone): List<CardState> = when (zone) {
     PileZone.GRAVEYARD -> player.graveyard.asReversed()
-    PileZone.EXILE -> player.command + player.exile
+    PileZone.EXILE -> player.exile
+    PileZone.COMMAND -> player.command
 }
 
 /** A panel's cards from the top of its cascade down: the graveyard's oldest first, so the card put there last lies whole at the bottom. */

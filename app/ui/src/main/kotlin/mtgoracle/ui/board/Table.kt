@@ -508,16 +508,21 @@ private fun ZoneColumn(player: PlayerState, board: BoardState, far: Boolean, sto
         BoxWithConstraints {
             val viewport = maxHeight
             // Every section a set number of rows, planned for the height there is (planZoneColumn).
+            // The command zone's rows, once it has held a card this game: casting the commander moves no line.
+            val commandSeen = remember(player.id) { intArrayOf(0) }
+            commandSeen[0] = maxOf(commandSeen[0], minOf(player.command.size, MAX_COMMAND_ROWS))
             val plan = planZoneColumn(LocalCells.current.rows(constraints.maxHeight.toFloat()), player.graveyard.size,
-                player.command.size + player.exile.size, ladderWanted = ladderRoom, handLine = handLine)
+                player.exile.size, ladderWanted = ladderRoom, handLine = handLine, command = commandSeen[0])
             // Shorter than even the minimum: it scrolls, anchored at the prompt's side, so life and stops stay in view.
             Column(Modifier.verticalScroll(rememberScrollState(), reverseScrolling = far).heightIn(min = viewport), verticalArrangement = Arrangement.SpaceBetween) {
-                // At the player's edge: library (outermost), graveyard, exile and command zone.
+                // At the player's edge: library (outermost), graveyard, exile, and the command zone when the game has one.
                 // Toward the prompt between the two columns: hand, phase stops, life.
                 val zones = listOf<@Composable () -> Unit>(
                     { GridText(fit("library ${player.libraryCount}", inner)) },
                     { ZoneList("graveyard ${player.graveyard.size}", panelCards(player, PileZone.GRAVEYARD), inner, plan.graveyardRows, looks, ZonePanelKey(far, PileZone.GRAVEYARD)) }, // top card first
-                    { ZoneList(exileTitle(player), panelCards(player, PileZone.EXILE), inner, plan.exileRows, looks, ZonePanelKey(far, PileZone.EXILE)) },
+                    { ZoneList("exile ${player.exile.size}", panelCards(player, PileZone.EXILE), inner, plan.exileRows, looks, ZonePanelKey(far, PileZone.EXILE)) },
+                ) + if (plan.commandRows == 0) emptyList() else listOf<@Composable () -> Unit>(
+                    { ZoneList("command ${player.command.size}", panelCards(player, PileZone.COMMAND), inner, plan.commandRows, looks, ZonePanelKey(far, PileZone.COMMAND)) },
                 )
                 val self = listOfNotNull<@Composable () -> Unit>(
                     if (handLine) ({ HandCount(player, inner, looks) }) else null,
@@ -535,9 +540,6 @@ private fun ZoneColumn(player: PlayerState, board: BoardState, far: Boolean, sto
         }
     }
 }
-
-private fun exileTitle(player: PlayerState) =
-    "exile ${player.exile.size}" + if (player.command.isNotEmpty()) " · command ${player.command.size}" else ""
 
 /**
  * The life total, two rows high, and the player's to click (a target, an

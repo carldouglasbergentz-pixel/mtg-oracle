@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **The command zone has a line and a panel of its own.** A commander was listed with exile and opened in the exile panel; now `command N ▸` opens a panel of its own, and exile counts exile only. The line stays once the zone has held a card, so casting the commander moves nothing. `ZonePanelTest`.
+
 ### Changed
 - **The stack box is up all game, and stays where you put it.** It said `stack · empty` between spells instead of popping up with the first, and it no longer steps across the midline or folds by itself over cards the prompt wants clicked: what it covers is clicked through it, outside its items. It grows down from its top. Graveyard, exile and command panels open clear of it and of each other. `StackBoxTest`.
 
