@@ -307,12 +307,11 @@ private fun Battlefield(player: PlayerState, far: Boolean, showHand: Boolean, lo
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val cells = LocalCells.current
             val density = LocalDensity.current
-            val cols = cells.cols(constraints.maxWidth.toFloat())
+            // The effects' list takes the half's right edge while there are any: the cards are laid in the rest.
+            val cols = cells.cols(constraints.maxWidth.toFloat()) - effectCols(player)
             // Watching with hands shown, the far hand takes a lane at that player's edge.
             val handRows = if (far && showHand) FrameSize.rows(looks.tier) else 0
-            // The effects' row sits at the midline edge: the top of the near half, the bottom of the far one.
-            val effects = effectRows(player)
-            val rows = cells.rows(constraints.maxHeight.toFloat()) - handRows - effects
+            val rows = cells.rows(constraints.maxHeight.toFloat()) - handRows
             // As many bands as the cards need, never more: a row with room above it overlaps rather than spill onto a second band.
             val (plan, sized) = planBattlefield(lanes, looks, cols, rows)
             // The creatures' bands (from the midline) at their frames, the back row's at the half's.
@@ -323,19 +322,19 @@ private fun Battlefield(player: PlayerState, far: Boolean, showHand: Boolean, lo
             // More bands than rows is the last resort: then the half scrolls. Otherwise it fits exactly.
             val contentRows = maxOf(rows, (0 until plan.bands).sumOf(::bandHeight))
             Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                Box(Modifier.fillMaxWidth().cellHeight(contentRows + handRows + effects)) {
+                Box(Modifier.fillMaxWidth().cellHeight(contentRows + handRows)) {
                     if (handRows > 0) HandLane(player, looks)
-                    if (effects > 0) Box(Modifier.offset(y = with(density) { ((if (far) handRows + contentRows else 0) * cells.height).toDp() })) {
-                        EffectRow(player, looks, if (far) "far" else "near", onMat = mat != null)
-                    }
                     for (b in 0 until plan.bands) {
                         // Rows from the midline: nonland bands pack outwards from it (band 0 touches it); the
                         // lands bands pack inwards from the player's edge, so free rows fall between the two.
                         val fromMidline = if (b < plan.landsFrom) b * creatureBand else contentRows - (plan.bands - b) * backBand
-                        val y = if (far) handRows + contentRows - fromMidline - bandHeight(b) else effects + fromMidline
+                        val y = if (far) handRows + contentRows - fromMidline - bandHeight(b) else fromMidline
                         BandView(b, plan, lanes, bandLooks(b), cols, if (far) "far" else "near", Modifier.offset(y = with(density) { (y * cells.height).toDp() }), onMat = mat != null)
                     }
                 }
+            }
+            if (player.effects.isNotEmpty()) Box(Modifier.align(if (far) Alignment.BottomEnd else Alignment.TopEnd)) {
+                EffectList(player, looks, if (far) "far" else "near", rows, far, onMat = mat != null)
             }
         }
     }

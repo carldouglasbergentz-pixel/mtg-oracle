@@ -313,21 +313,23 @@ fun BoardScreen(
                                 // The layout before the size (layoutScore): a size that keeps the layout less well than a smaller
                                 // one is no fit. The rows kept, else the lands' line kept, else whatever fits; the cards shrink first.
                                 fun zonesAt(p: mtgoracle.core.model.PlayerState, t: FrameTier) = zoneContents(Lanes(p.battlefield, looks, ownTurn = p.id == b?.activePlayerId), t)
-                                val best = sides!!.toList().associate { p -> p.id to tiers.minOf { layoutScore(zonesAt(p, it), fieldCols) } }
+                                // A half's cards are laid beside its effects' list (Battlefield).
+                                fun colsOf(p: mtgoracle.core.model.PlayerState) = fieldCols - effectCols(p)
+                                val best = sides!!.toList().associate { p -> p.id to tiers.minOf { layoutScore(zonesAt(p, it), colsOf(p)) } }
                                 fun wants(p: mtgoracle.core.model.PlayerState, t: FrameTier, handLane: Boolean): Int {
                                     val zones = zonesAt(p, t)
-                                    if (layoutScore(zones, fieldCols) > best.getValue(p.id)) return Int.MAX_VALUE / 2
-                                    return bandsNeeded(zones, fieldCols) * bandRows(t, attach(p)) + effectRows(p) + if (handLane) FrameSize.rows(t) else 0
+                                    if (layoutScore(zones, colsOf(p)) > best.getValue(p.id)) return Int.MAX_VALUE / 2
+                                    return bandsNeeded(zones, colsOf(p)) * bandRows(t, attach(p)) + if (handLane) FrameSize.rows(t) else 0
                                 }
                                 // The rows with the creatures at [c] and the rest at [t]: as many creature bands as at [t], each a row of its own.
                                 fun wantsCreatures(p: mtgoracle.core.model.PlayerState, c: FrameTier, t: FrameTier, handLane: Boolean): Int {
                                     val creatures = zonesAt(p, c).filter { it.kind !in BACK_ROW }
                                     if (c == t || creatures.all { it.widths.isEmpty() }) return wants(p, t, handLane)
-                                    val creatureBands = bandsNeeded(creatures, fieldCols)
-                                    if (creatureBands > bandsNeeded(zonesAt(p, t).filter { it.kind !in BACK_ROW }, fieldCols)) return Int.MAX_VALUE / 2
+                                    val creatureBands = bandsNeeded(creatures, colsOf(p))
+                                    if (creatureBands > bandsNeeded(zonesAt(p, t).filter { it.kind !in BACK_ROW }, colsOf(p))) return Int.MAX_VALUE / 2
                                     val back = zonesAt(p, t).filter { it.kind in BACK_ROW }
-                                    val backBands = if (back.all { it.widths.isEmpty() }) 0 else bandsNeeded(back, fieldCols)
-                                    return creatureBands * bandRows(c, attach(p)) + backBands * bandRows(t, attach(p)) + effectRows(p) + if (handLane) FrameSize.rows(t) else 0
+                                    val backBands = if (back.all { it.widths.isEmpty() }) 0 else bandsNeeded(back, colsOf(p))
+                                    return creatureBands * bandRows(c, attach(p)) + backBands * bandRows(t, attach(p)) + if (handLane) FrameSize.rows(t) else 0
                                 }
                                 // The hand at most the normal frames: the rows a larger hand took go to the table.
                                 planTable(rows - MIDLINE_ROWS, tiers, handRows = { if (it.ordinal < HAND_LARGEST.ordinal) Int.MAX_VALUE / 8 else FrameSize.rows(it) + 2 },

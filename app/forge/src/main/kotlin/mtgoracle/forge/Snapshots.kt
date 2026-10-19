@@ -156,7 +156,7 @@ internal class Snapshots(private val cardViews: MutableMap<Int, CardView>, priva
             exile = cards(p, ZoneType.Exile).map { if (sees(it)) card(it) else CardState.back(stand(), it.isFaceDown) },
             // Commanders alone in the command list: The Monarch and the like are effects, as emblems are.
             command = cards(p, ZoneType.Command).filter { it.isCommander }.map { if (sees(it)) commandCard(p, it) else CardState.back(stand(), it.isFaceDown) },
-            effects = cards(p, ZoneType.Command).filterNot { it.isCommander }.map { if (sees(it)) card(it) else CardState.back(stand(), it.isFaceDown) },
+            effects = cards(p, ZoneType.Command).filterNot { it.isCommander }.map { if (sees(it)) card(it).let { c -> c.copy(name = effectName(c.name)) } else CardState.back(stand(), it.isFaceDown) },
             manaPool = manaPool(p),
             poison = p.counters?.entrySet()?.firstOrNull { it.element.name.equals("poison", ignoreCase = true) }?.count ?: 0,
             // Energy and the rest were dropped here, so the board had no {E} to show (the user, 2026-10-19).
@@ -254,3 +254,6 @@ internal class Snapshots(private val cardViews: MutableMap<Int, CardView>, priva
         ).map { (letter, atom) -> letter to atom.toByte() }
     }
 }
+
+/** Forge names a card's effect for its source and that card's id, `Teferi, Time Raveler (36)'s Effect`: the id is no name. */
+internal fun effectName(name: String): String = name.replace(Regex("""\s*\(\d+\)(?='s [Ee]ffect$)"""), "")

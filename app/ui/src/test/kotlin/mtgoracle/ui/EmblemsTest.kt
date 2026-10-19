@@ -43,6 +43,30 @@ class EmblemsTest {
     }
 
     @Test
+    fun `effects are a narrow list down the right edge of the half, by the midline, beside the cards`() {
+        // As at the user's table: three of Forge's effects, a long name among them.
+        val effects = listOf("Teferi, Time Raveler's Effect", "Narset, Enlightened Master's Effect", "Forth Eorlingas!'s Effect")
+            .mapIndexed { i, n -> card(90 + i, n, type = "Effect").copy(text = "Effect text $i.") }
+        val board = quietBoard().let { b -> b.copy(players = b.players.map { p -> if (p.isSeat) p.copy(effects = effects) else p }) }
+        OffscreenDriver(1800, 1200) { CompositionLocalProvider(LocalArt provides art) { BoardScreen(FakeSeat(board, null), "MTG Oracle", CardMode.ART) } }.use { d ->
+            d.settle(5)
+            d.savePng(File(pngDir, "effects-list.png"))
+            val near = d.registry[ClickTarget.Control("region:near-field")]!!
+            val at = effects.map { d.registry[ClickTarget.Card(it.id)]!! }
+            assertEquals(3, at.map { it.top }.toSet().size, "one to a line: $at")
+            assertTrue(at.all { it.right > near.right - near.width * 0.2f && it.top - near.top < near.height * 0.2f }, "at the top right of my half: $at in $near")
+            val cards = board.players.flatMap { it.battlefield }.mapNotNull { d.registry[ClickTarget.Card(it.id)] }
+            assertTrue(at.none { e -> cards.any { it.overlaps(e) } }, "over no card")
+            val text = d.text.all()
+            assertTrue("effects 3" in text && "Teferi, Time Raveler" in text && "'s Effect" !in text, text)
+            assertTrue(Regex("""Narset, Enlighte\S*…""").containsMatchIn(text), "a long name cut with …:\n$text")
+            assertTrue(d.hover(ClickTarget.Card(91)))
+            d.settle(3)
+            assertTrue("Effect text 1." in d.text.all(), "the whole of it in the zoom pane")
+        }
+    }
+
+    @Test
     fun `The Monarch sits in the effects row, not in the command list`() {
         val monarch = card(82, "The Monarch", type = "Effect").copy(text = "At the beginning of your end step, draw a card.")
         val board = quietBoard().let { b -> b.copy(players = b.players.map { p -> if (p.isSeat) p.copy(effects = listOf(monarch)) else p }) }

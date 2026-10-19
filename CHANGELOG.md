@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Emblems and effects are a narrow list down the right edge of the half**, by the midline (the top right of yours), one to a line and cut with `…`, the whole in the zoom pane on a hover; the cards are laid beside it. A row across the half read badly with three effects. Forge's names lose the card's id and `'s Effect`: `Teferi, Time Raveler`, not `Teferi, Time Raveler (36)'s Effect`. `EmblemsTest`, `EffectNameTest`.
 - **Graveyard, exile and command panels left open stay open**, on the next board and after a restart (`settings.properties`: `zonePanels.open`), where they had to be opened again every game. A command panel kept from a Commander game waits for a game with a command zone. `ZonePanelTest`.
 
 ## [0.7.5] - 2026-10-19
