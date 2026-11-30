@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.7] - 2026-11-30
+
+A hotfix: Forge brought up to date, so the cards printed since October (Star Trek, Star Trek Commander, Secret Lair Countdown) can be played. From 0.7.6, `update` installs it. Network play needs this version on both sides.
+
 ### Changed
 - **Forge is the master of 2026-11-30, with our Duel Commander work merged into it** (Card-Forge/forge#12090 kept mergeable; `mtg-oracle-forge` is that branch and carries nothing else, since the seeded booster slots and Jace's put-back order are upstream). Cards printed since October play: Star Trek, Star Trek Commander and Secret Lair Countdown all but one card. Of the database's paper cards, 1,082 are still missing from Forge (1,489 before), mostly promos and Un-cards Forge never has. The seat follows Forge's new GUI interface: a prompt's marks come as one `Selection`, and the library arranger names its second pile.
 - **Duress and its kind read Forge's own sentence** (`a noncreature nonland card`): Forge no longer prints its script's filter there, which the card's text used to stand in for. `TriggersTest`.
