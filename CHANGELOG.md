@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **A mutated Duel Commander commander no longer reads as locked in the command zone.** The lock was worked out from the cast counts on the player's view, where a merged permanent counts its commander twice; Forge now marks each commander itself (Card-Forge/forge#12090, after review), and the board reads that. Forge's Duel Commander decks are Commander decks there too, which changes nothing here: the app hands Forge its decks.
+
 ## [0.7.7] - 2026-11-30
 
 A hotfix: Forge brought up to date, so the cards printed since October (Star Trek, Star Trek Commander, Secret Lair Countdown) can be played. From 0.7.6, `update` installs it. Network play needs this version on both sides.

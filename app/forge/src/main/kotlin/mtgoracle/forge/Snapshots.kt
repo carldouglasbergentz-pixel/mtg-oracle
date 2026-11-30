@@ -155,7 +155,7 @@ internal class Snapshots(private val cardViews: MutableMap<Int, CardView>, priva
             graveyard = cards(p, ZoneType.Graveyard).map { if (sees(it)) card(it) else CardState.back(stand(), it.isFaceDown) },
             exile = cards(p, ZoneType.Exile).map { if (sees(it)) card(it) else CardState.back(stand(), it.isFaceDown) },
             // Commanders alone in the command list: The Monarch and the like are effects, as emblems are.
-            command = cards(p, ZoneType.Command).filter { it.isCommander }.map { if (sees(it)) commandCard(p, it) else CardState.back(stand(), it.isFaceDown) },
+            command = cards(p, ZoneType.Command).filter { it.isCommander }.map { if (sees(it)) commandCard(it) else CardState.back(stand(), it.isFaceDown) },
             effects = cards(p, ZoneType.Command).filterNot { it.isCommander }.map { if (sees(it)) card(it).let { c -> c.copy(name = effectName(c.name)) } else CardState.back(stand(), it.isFaceDown) },
             manaPool = manaPool(p),
             poison = p.counters?.entrySet()?.firstOrNull { it.element.name.equals("poison", ignoreCase = true) }?.count ?: 0,
@@ -166,9 +166,9 @@ internal class Snapshots(private val cardViews: MutableMap<Int, CardView>, priva
     }
 
     /** A command-zone card, with Duel Commander's partner lock and Forge's own words for it. */
-    private fun commandCard(p: PlayerView, cv: CardView): CardState {
+    private fun commandCard(cv: CardView): CardState {
         val state = card(cv)
-        if (!cv.isCommander || !p.isCommanderLockedInCommandZone(cv)) return state
+        if (!cv.isCommander || !cv.isLockedInCommandZone) return state
         val why = Localizer.getInstance().getMessage("lblDuelCommanderLockedInCommandZone")
         return state.copy(castLocked = true, text = listOf(state.text, why).filter { it.isNotBlank() }.joinToString("\n\n"))
     }
