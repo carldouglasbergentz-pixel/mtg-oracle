@@ -81,8 +81,8 @@ class HiddenInfoTest {
             s.png("watch-hands-hidden")
             s.key(Key.H)
             s.waitFor { s.match.seat.showAllHands.value && s.board.players.all { p -> p.hand.none { it.hidden } } }
-            val shown = s.screenText()
-            assertTrue(StagedBoards.watchHands.count { it in shown } >= 3, "the hands are drawn once H is pressed")
+            // The board can be ahead of the frame drawn from it: wait for the drawing, not just the state.
+            s.waitFor(timeoutMillis = 10_000) { StagedBoards.watchHands.count { it in s.screenText() } >= 3 }
             s.png("watch-hands-shown")
         }
     }

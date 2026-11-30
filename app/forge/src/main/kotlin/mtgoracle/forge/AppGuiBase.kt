@@ -47,6 +47,7 @@ class AppGuiBase(
     override fun isRunningOnDesktop() = true
     override fun isLibgdxPort() = false
     override fun getCurrentVersion(): String = BuildInfo.getVersionString()
+    override fun getUserAgent(): String = "Forge/${getCurrentVersion()} (mtg-oracle)"
     override fun getAssetsDir() = assetsDir
 
     override fun invokeInEdtNow(runnable: Runnable) = runnable.run()

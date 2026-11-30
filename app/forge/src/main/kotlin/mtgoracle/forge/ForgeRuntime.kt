@@ -136,6 +136,5 @@ object ForgeRuntime {
         prefs.setPref(FPref.YIELD_INTERRUPT_ON_TARGETING, "true")
         // MTGO: anything the opponent puts on the stack stops you, even when you have nothing to respond with.
         prefs.setPref(FPref.YIELD_AUTO_PASS_NO_ACTIONS, "false")
-        prefs.setPref(FPref.MATCH_EXPERIMENTAL_RESTORE, "false")
     }
 }

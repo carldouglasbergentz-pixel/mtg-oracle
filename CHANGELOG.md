@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Forge is the master of 2026-11-30, with our Duel Commander work merged into it** (Card-Forge/forge#12090 kept mergeable; `mtg-oracle-forge` is that branch and carries nothing else, since the seeded booster slots and Jace's put-back order are upstream). Cards printed since October play: Star Trek, Star Trek Commander and Secret Lair Countdown all but one card. Of the database's paper cards, 1,082 are still missing from Forge (1,489 before), mostly promos and Un-cards Forge never has. The seat follows Forge's new GUI interface: a prompt's marks come as one `Selection`, and the library arranger names its second pile.
+- **Duress and its kind read Forge's own sentence** (`a noncreature nonland card`): Forge no longer prints its script's filter there, which the card's text used to stand in for. `TriggersTest`.
+
+### Fixed
+- **A scenario's key press waits for the board to be drawn** (`StagedGame.key`). With the newer Forge the test could see a prompt before a frame showed it, and Space on the old one was lost: `FloatingManaTest`'s F6 case failed three runs in four. The window was never affected: a person can't press inside a frame. `HiddenInfoTest` likewise waits for the shown hands to be drawn, not only dealt.
+
 ## [0.7.6] - 2026-10-19
 
 Two small things from playing 0.7.5: the graveyard, exile and command panels you leave open stay open from game to game, and emblems and effects are a narrow list in the corner of your half instead of a row across it, named for the card they came from. From 0.7.5, `update` installs it. Network play needs this version on both sides.

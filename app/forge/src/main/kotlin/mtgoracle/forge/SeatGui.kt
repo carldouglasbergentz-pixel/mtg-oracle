@@ -3,7 +3,6 @@ package mtgoracle.forge
 import forge.LobbyPlayer
 import forge.deck.CardPool
 import forge.game.GameEntityView
-import forge.game.GameState
 import forge.game.card.CardView
 import forge.game.keyword.Keyword
 import forge.game.phase.PhaseType
@@ -14,6 +13,7 @@ import forge.game.spellability.SpellAbilityView
 import forge.game.spellability.StackItemView
 import forge.game.zone.ZoneType
 import forge.gamemodes.match.AbstractGuiGame
+import forge.gamemodes.match.Selection
 import forge.gamemodes.match.input.Input
 import forge.gamemodes.match.input.InputAttack
 import forge.gamemodes.match.input.InputBlock
@@ -699,33 +699,16 @@ class SeatGui(
         cancelEnabled = enable2
     }
 
-    override fun setSelectables(cards: Iterable<CardView>, min: Int, max: Int) {
-        super.setSelectables(cards, min, max)
-        cards.forEach { cardViews[it.id] = it }
-        selectableIds = cards.map { it.id }.toSet()
-    }
-
-    override fun clearSelectables() {
-        super.clearSelectables()
-        selectableIds = emptySet()
-    }
-
-    /** Forge's mark on what is picked so far (InputSelectManyBase) — called from the game thread too. */
-    override fun setHighlighted(entities: Iterable<GameEntityView>, b: Boolean) {
-        super.setHighlighted(entities, b)
-        val ids = entities.filterIsInstance<CardView>().map { it.id }
-        synchronized(this) { highlightedIds = if (b) highlightedIds + ids else highlightedIds - ids.toSet() }
-    }
-
-    override fun setWeaklySelectable(cards: Iterable<CardView>) {
-        super.setWeaklySelectable(cards)
-        cards.forEach { cardViews[it.id] = it }
-        actionableIds = cards.map { it.id }.toSet()
-    }
-
-    override fun clearWeaklySelectable() {
-        super.clearWeaklySelectable()
-        actionableIds = emptySet()
+    /**
+     * Forge's marks for the waiting prompt, all at once: the cards it accepts, what is picked so far
+     * (InputSelectManyBase) and the cards worth acting on. Called from the game thread too.
+     */
+    override fun setSelection(selection: Selection) {
+        super.setSelection(selection)
+        (selection.cards() + selection.actionable()).forEach { cardViews[it.id] = it }
+        selectableIds = selection.cards().map { it.id }.toSet()
+        actionableIds = selection.actionable().map { it.id }.toSet()
+        highlightedIds = selection.chosen().filterIsInstance<CardView>().map { it.id }.toSet()
     }
 
     /**
@@ -767,7 +750,6 @@ class SeatGui(
     override fun setCard(card: CardView?) {}
     override fun setPanelSelection(hostCard: CardView?) {}
     override fun setPlayerAvatar(player: LobbyPlayer?, ihi: IHasIcon?) {}
-    override fun getGamestate(): GameState? = null
 
     // --- direct dialogs ------------------------------------------------------
 
@@ -864,7 +846,7 @@ class SeatGui(
      * Unreached while Forge's UI_SELECT_FROM_CARD_DISPLAYS is off (ForgeRuntime): only [manipulable] is ordered,
      * the rest keep their places after it, as PlayerControllerHuman.arrangeForMove reads the result.
      */
-    override fun manipulateCardList(title: String?, cards: Iterable<CardView>, manipulable: Iterable<CardView>?, toTop: Boolean, toBottom: Boolean, toAnywhere: Boolean): MutableList<CardView> {
+    override fun manipulateCardList(title: String?, cards: Iterable<CardView>, manipulable: Iterable<CardView>?, secondPile: ZoneType?): MutableList<CardView> {
         val movable = manipulable?.toList() ?: cards.toList()
         val ordered = ordered(title ?: "Arrange the cards", "top", movable) { it.currentState.name }
         return (ordered + cards.filter { it !in movable }).toMutableList()

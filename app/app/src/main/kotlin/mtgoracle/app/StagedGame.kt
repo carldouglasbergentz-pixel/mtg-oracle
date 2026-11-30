@@ -133,8 +133,11 @@ open class StagedGame(
         }
     }
 
-    /** Presses a key on the board, as the keyboard would. */
-    fun key(key: androidx.compose.ui.input.key.Key) = driver.key(key)
+    /**
+     * Presses a key on the board, as the keyboard would, once the board is drawn from the seat's latest
+     * state: [waitFor] can see a new prompt before a frame shows it, and a key on the old one was lost.
+     */
+    fun key(key: androidx.compose.ui.input.key.Key) { driver.settle(3); driver.key(key) }
 
     fun png(name: String) = driver.savePng(File(pngDir.also { it.mkdirs() }, "$name.png"))
 
