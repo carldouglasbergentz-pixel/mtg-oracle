@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **The printings sync keeps to Scryfall's limits.** Its search endpoint allows 2 requests a second, the rest of the API 10; we waited 100 ms between all of them, and the printings source, which searches set by set, was answered 429 after a few sets. A search now waits 500 ms, and a 429 waits what Scryfall's `Retry-After` asks, else 10 s and then 20 s, before the source gives up (Scryfall bans an address that keeps overloading it). The full printings sync then ran without one. `ScryfallPaceTest`.
 - **A mutated Duel Commander commander no longer reads as locked in the command zone.** The lock was worked out from the cast counts on the player's view, where a merged permanent counts its commander twice; Forge now marks each commander itself (Card-Forge/forge#12090, after review), and the board reads that. Forge's Duel Commander decks are Commander decks there too, which changes nothing here: the app hands Forge its decks.
 
 ## [0.7.7] - 2026-11-30

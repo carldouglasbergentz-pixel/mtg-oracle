@@ -92,18 +92,18 @@ class HttpUpstream : Upstream {
 
     private var lastApiCall = 0L
 
-    /** Scryfall asks for 50–100 ms between API requests, and a pause when it answers 429. */
+    /** Paced by [ScryfallPace]: three 429s in a row end the source, since Scryfall bans an address that keeps overloading it. */
     @Synchronized
     override fun scryfallApi(url: String): String? {
-        repeat(3) {
-            val wait = lastApiCall + API_GAP_MS - System.currentTimeMillis()
+        for (attempt in 1..ScryfallPace.ATTEMPTS) {
+            val wait = lastApiCall + ScryfallPace.gapMillis(url) - System.currentTimeMillis()
             if (wait > 0) Thread.sleep(wait)
             val response = client.send(request(url, accept = "application/json"), HttpResponse.BodyHandlers.ofString())
             lastApiCall = System.currentTimeMillis()
             when (response.statusCode()) {
                 in 200..299 -> return response.body()
                 404 -> return null
-                429 -> Thread.sleep(2_000)
+                429 -> Thread.sleep(ScryfallPace.backoffMillis(attempt, response.headers().firstValue("Retry-After").orElse(null)))
                 else -> error("GET $url answered ${response.statusCode()}")
             }
         }
@@ -111,8 +111,23 @@ class HttpUpstream : Upstream {
     }
 
     private companion object {
-        const val API_GAP_MS = 100L
         const val AGENT = "mtg-oracle/1.0 (desktop deck tool; +https://github.com/carldouglasbergentz-pixel)"
         const val BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
     }
+}
+
+/**
+ * Scryfall's rate limits (scryfall.com/docs/api/rate-limits): at most 2 requests a second on its search
+ * endpoints, 10 on the rest of the API. A gap of 100 ms everywhere made the printings sync, which pages
+ * through `cards/search` set by set, answer 429 after a few sets (2026-11-30).
+ */
+internal object ScryfallPace {
+    const val ATTEMPTS = 3
+    private val SEARCH_PATHS = setOf("/cards/search", "/cards/named", "/cards/random", "/cards/collection")
+
+    fun gapMillis(url: String): Long = if (URI(url).path in SEARCH_PATHS) 500L else 100L
+
+    /** Scryfall's Retry-After (seconds) when it sends one, else 10 s, 20 s: long enough to stop being a burst. */
+    fun backoffMillis(attempt: Int, retryAfter: String?): Long =
+        retryAfter?.trim()?.toLongOrNull()?.takeIf { it > 0 }?.let { it * 1_000 } ?: (10_000L * attempt)
 }
